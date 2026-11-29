@@ -17,12 +17,18 @@ type FindCmd struct {
 
 	Files bool `short:"f" xor:"kind" help:"Only show files."`
 	Dirs  bool `short:"d" xor:"kind" help:"Only show directories."`
+	Null  bool `short:"0"            help:"Output NUL-delimited paths instead of newline."`
 }
 
 func (cmd *FindCmd) Run(ctx *AppContext) error {
 	resources, err := ctx.DB.FindResources(context.Background(), cmd.Tags)
 	if err != nil {
 		return err
+	}
+
+	delimiter := "\n"
+	if cmd.Null {
+		delimiter = "\x00"
 	}
 
 	var matched int
@@ -34,7 +40,7 @@ func (cmd *FindCmd) Run(ctx *AppContext) error {
 			continue
 		}
 
-		fmt.Println(r.Path)
+		fmt.Print(r.Path, delimiter)
 		matched++
 	}
 
