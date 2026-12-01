@@ -9,6 +9,7 @@ package tui
 import (
 	"fmt"
 	"io"
+	"os"
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
@@ -62,7 +63,13 @@ func (d compactItemDelegate) Render(
 	}
 
 	maxWidth := max(0, m.Width()-2)
-	title := ansi.Truncate(ti.Title(), maxWidth, "...")
+	title := ti.Title()
+	if r, ok := listItem.(resourceItem); ok && r.IsDir {
+		title = ansi.Truncate(title, max(0, maxWidth-1), "…") +
+			string(os.PathSeparator)
+	} else {
+		title = ansi.Truncate(title, maxWidth, "…")
+	}
 
 	fn := d.styles.item.Render
 	if index == m.Index() {
