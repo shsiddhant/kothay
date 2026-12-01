@@ -110,7 +110,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(cmd, m.syncResources())
 
 	case resourcesLoadedMsg:
-		return m, m.resources.SetItems(msg)
+		cmd := m.resources.SetItems(msg)
+		_, rightW, innerH := m.paneSizes()
+		m.resources.SetSize(rightW, innerH)
+		return m, cmd
 
 	case errMsg:
 		m.err = msg
@@ -150,7 +153,6 @@ func (m Model) View() tea.View {
 	}
 
 	leftW, rightW, innerH := m.paneSizes()
-	outerH := innerH + m.styles.pane.GetVerticalBorderSize()
 
 	leftStyle := m.styles.pane
 	rightStyle := m.styles.pane
@@ -160,15 +162,11 @@ func (m Model) View() tea.View {
 		rightStyle = m.styles.activePane
 	}
 
-	// Clamp panes with MaxHeight since Height() only sets min height.
-	// Without max height, long lists expand vertically and push footer off-screen.
 	leftPane := leftStyle.Width(leftW).
 		Height(innerH).
-		MaxHeight(outerH).
 		Render(m.tags.View())
 	rightPane := rightStyle.Width(rightW).
 		Height(innerH).
-		MaxHeight(outerH).
 		Render(m.resources.View())
 
 	panes := lipgloss.JoinHorizontal(lipgloss.Top, leftPane, rightPane)
