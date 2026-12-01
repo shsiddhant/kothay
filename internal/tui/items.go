@@ -1,0 +1,79 @@
+/*
+   SPDX-FileCopyrightText: 2026 Siddhant Sharma <sharmasiddhant@proton.me>
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+package tui
+
+import (
+	"fmt"
+	"io"
+
+	"charm.land/bubbles/v2/list"
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/shsiddhant/kothay/internal/db"
+)
+
+type titledItem interface {
+	list.Item
+	Title() string
+}
+
+type tagItem struct {
+	db.TagCount
+}
+
+func (t tagItem) FilterValue() string { return t.Tag }
+func (t tagItem) Title() string       { return fmt.Sprintf("%s (%d)", t.Tag, t.Count) }
+
+type resourceItem struct {
+	db.Resource
+}
+
+func (r resourceItem) FilterValue() string { return r.Path }
+func (r resourceItem) Title() string       { return r.Path }
+
+type compactItemDelegate struct {
+	styles  styles
+	focused bool
+}
+
+func newCompactItemDelegate(styles styles, focused bool) compactItemDelegate {
+	return compactItemDelegate{styles: styles, focused: focused}
+}
+
+func (d compactItemDelegate) Height() int                             { return 1 }
+func (d compactItemDelegate) Spacing() int                            { return 0 }
+func (d compactItemDelegate) Update(_ tea.Msg, _ *list.Model) tea.Cmd { return nil }
+
+func (d compactItemDelegate) Render(
+	w io.Writer,
+	m list.Model,
+	index int,
+	listItem list.Item,
+) {
+	ti, ok := listItem.(titledItem)
+	if !ok {
+		return
+	}
+
+	maxWidth := max(0, m.Width()-2)
+	title := ansi.Truncate(ti.Title(), maxWidth, "...")
+
+	fn := d.styles.item.Render
+	if index == m.Index() {
+		selStyle := d.styles.item
+		if d.focused {
+			selStyle = d.styles.selectedItem
+		}
+		fn = func(s ...string) string {
+			return selStyle.Render(s...)
+		}
+	}
+
+	fmt.Fprint(w, fn(title))
+}
