@@ -22,24 +22,26 @@ const (
 )
 
 type Model struct {
-	store     Store
-	tags      list.Model
-	resources list.Model
-	activeTag string
-	focus     focusPane
-	styles    styles
-	keys      keyMap
-	err       error
-	width     int
-	height    int
-	help      help.Model
+	store        Store
+	tags         list.Model
+	resources    list.Model
+	selectedTags map[string]struct{}
+	hoveredTag   string
+	focus        focusPane
+	styles       styles
+	keys         keyMap
+	err          error
+	width        int
+	height       int
+	help         help.Model
 }
 
 func NewModel(store Store) Model {
 	styles := defaultStyles()
 	keys := defaultKeyMap()
-	tagsList := newPaneList("Tags", styles, true)
-	resourcesList := newPaneList("Resources", styles, false)
+	selectedTags := make(map[string]struct{})
+	tagsList := newPaneList("Tags", styles, true, selectedTags)
+	resourcesList := newPaneList("Resources", styles, false, nil)
 
 	h := help.New()
 	fg := styles.footer
@@ -55,18 +57,24 @@ func NewModel(store Store) Model {
 	}
 
 	return Model{
-		store:     store,
-		tags:      tagsList,
-		resources: resourcesList,
-		focus:     focusTags,
-		styles:    styles,
-		keys:      keys,
-		help:      h,
+		store:        store,
+		tags:         tagsList,
+		resources:    resourcesList,
+		selectedTags: selectedTags,
+		focus:        focusTags,
+		styles:       styles,
+		keys:         keys,
+		help:         h,
 	}
 }
 
-func newPaneList(title string, styles styles, focused bool) list.Model {
-	l := list.New(nil, newCompactItemDelegate(styles, focused), 0, 0)
+func newPaneList(
+	title string,
+	styles styles,
+	focused bool,
+	selected map[string]struct{},
+) list.Model {
+	l := list.New(nil, newCompactItemDelegate(styles, focused, selected), 0, 0)
 	l.Title = title
 	l.SetShowHelp(false)
 	l.SetShowStatusBar(false)
@@ -83,6 +91,11 @@ func (m Model) ShortHelp() []key.Binding {
 	if active.SettingFilter() {
 		return active.ShortHelp()
 	}
+	if m.focus == focusTags {
+		return append(
+			[]key.Binding{m.keys.Left, m.keys.Right, m.keys.Toggle, m.keys.Clear},
+			active.ShortHelp()...)
+	}
 	return append([]key.Binding{m.keys.Left, m.keys.Right}, active.ShortHelp()...)
 }
 
@@ -90,6 +103,11 @@ func (m Model) FullHelp() [][]key.Binding {
 	active := m.focusedList()
 	if active.SettingFilter() {
 		return active.FullHelp()
+	}
+	if m.focus == focusTags {
+		return append(
+			[][]key.Binding{{m.keys.Left, m.keys.Right, m.keys.Toggle, m.keys.Clear}},
+			active.FullHelp()...)
 	}
 	return append([][]key.Binding{{m.keys.Left, m.keys.Right}}, active.FullHelp()...)
 }
@@ -107,7 +125,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tagCountsLoadedMsg:
 		cmd := m.tags.SetItems(msg)
-		return m, tea.Batch(cmd, m.syncResources())
+		return m, tea.Batch(cmd, m.syncHoveredTagResources())
 
 	case resourcesLoadedMsg:
 		cmd := m.resources.SetItems(msg)
@@ -126,6 +144,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m.setFocus(focusTags), nil
 			case key.Matches(msg, m.keys.Right):
 				return m.setFocus(focusResources), nil
+			case m.focus == focusTags && key.Matches(msg, m.keys.Toggle):
+				return m, m.toggleSelectedTags()
+			case m.focus == focusTags && key.Matches(msg, m.keys.Clear):
+				if len(m.selectedTags) > 0 {
+					clear(m.selectedTags)
+					m.hoveredTag = ""
+					return m, m.syncHoveredTagResources()
+				}
+				return m, nil
 			}
 		}
 	}
@@ -134,7 +161,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case focusTags:
 		var cmd tea.Cmd
 		m.tags, cmd = m.tags.Update(msg)
-		return m, tea.Batch(cmd, m.syncResources())
+		return m, tea.Batch(cmd, m.syncHoveredTagResources())
 
 	case focusResources:
 		var cmd tea.Cmd
@@ -191,20 +218,47 @@ func (m Model) isFiltering() bool {
 	return m.tags.SettingFilter() || m.resources.SettingFilter()
 }
 
-func (m *Model) syncResources() tea.Cmd {
+func (m *Model) toggleSelectedTags() tea.Cmd {
 	item, ok := m.tags.SelectedItem().(tagItem)
 	if !ok {
-		if m.activeTag != "" {
-			m.activeTag = ""
+		return nil
+	}
+
+	if _, ok := m.selectedTags[item.Tag]; ok {
+		delete(m.selectedTags, item.Tag)
+	} else {
+		m.selectedTags[item.Tag] = struct{}{}
+	}
+
+	if len(m.selectedTags) == 0 {
+		m.hoveredTag = ""
+		return m.syncHoveredTagResources()
+	}
+
+	tags := make([]string, 0, len(m.selectedTags))
+	for tag := range m.selectedTags {
+		tags = append(tags, tag)
+	}
+	return findResourcesCmd(m.store, tags)
+}
+
+func (m *Model) syncHoveredTagResources() tea.Cmd {
+	if len(m.selectedTags) > 0 {
+		return nil
+	}
+	item, ok := m.tags.SelectedItem().(tagItem)
+	if !ok {
+		if m.hoveredTag != "" {
+			m.hoveredTag = ""
 			return m.resources.SetItems(nil)
 		}
 		return nil
 	}
 
-	if item.Tag == m.activeTag {
+	if item.Tag == m.hoveredTag {
 		return nil
 	}
-	m.activeTag = item.Tag
+	m.hoveredTag = item.Tag
 	return findResourcesCmd(m.store, []string{item.Tag})
 }
 
@@ -213,8 +267,12 @@ func (m Model) setFocus(next focusPane) Model {
 		return m
 	}
 	m.focus = next
-	m.tags.SetDelegate(newCompactItemDelegate(m.styles, m.focus == focusTags))
-	m.resources.SetDelegate(newCompactItemDelegate(m.styles, m.focus == focusResources))
+	m.tags.SetDelegate(
+		newCompactItemDelegate(m.styles, m.focus == focusTags, m.selectedTags),
+	)
+	m.resources.SetDelegate(
+		newCompactItemDelegate(m.styles, m.focus == focusResources, m.selectedTags),
+	)
 	return m
 }
 

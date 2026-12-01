@@ -39,12 +39,17 @@ func (r resourceItem) FilterValue() string { return r.Path }
 func (r resourceItem) Title() string       { return r.Path }
 
 type compactItemDelegate struct {
-	styles  styles
-	focused bool
+	styles   styles
+	focused  bool
+	selected map[string]struct{}
 }
 
-func newCompactItemDelegate(styles styles, focused bool) compactItemDelegate {
-	return compactItemDelegate{styles: styles, focused: focused}
+func newCompactItemDelegate(
+	styles styles,
+	focused bool,
+	selected map[string]struct{},
+) compactItemDelegate {
+	return compactItemDelegate{styles: styles, focused: focused, selected: selected}
 }
 
 func (d compactItemDelegate) Height() int                             { return 1 }
@@ -62,8 +67,15 @@ func (d compactItemDelegate) Render(
 		return
 	}
 
-	maxWidth := max(0, m.Width()-2)
 	title := ti.Title()
+
+	if _, ok := d.selected[ti.FilterValue()]; ok {
+		title = "▌" + title
+	} else {
+		title = " " + title
+	}
+
+	maxWidth := max(0, m.Width()-2)
 	if r, ok := listItem.(resourceItem); ok && r.IsDir {
 		title = ansi.Truncate(title, max(0, maxWidth-1), "…") +
 			string(os.PathSeparator)

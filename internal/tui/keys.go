@@ -9,8 +9,10 @@ package tui
 import "charm.land/bubbles/v2/key"
 
 type keyMap struct {
-	Left  key.Binding
-	Right key.Binding
+	Left   key.Binding
+	Right  key.Binding
+	Toggle key.Binding
+	Clear  key.Binding
 }
 
 func defaultKeyMap() keyMap {
@@ -19,6 +21,14 @@ func defaultKeyMap() keyMap {
 		Right: key.NewBinding(
 			key.WithKeys("right", "l"),
 			key.WithHelp("→/l", "right"),
+		),
+		Toggle: key.NewBinding(
+			key.WithKeys("space"),
+			key.WithHelp("space", "toggle tag selection"),
+		),
+		Clear: key.NewBinding(
+			key.WithKeys("c"),
+			key.WithHelp("c", "clear tags selection"),
 		),
 	}
 }
