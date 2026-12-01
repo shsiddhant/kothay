@@ -69,6 +69,7 @@ type CLI struct {
 	Untag UntagCmd `cmd:"" help:"Remove tags from files or directories."`
 	Find  FindCmd  `cmd:"" help:"Find tagged files and directories."`
 	Ls    LsCmd    `cmd:"" help:"List tags for a file/directory, or all tags."`
+	Tui   TuiCmd   `cmd:"" help:"Launch interactive TUI."`
 
 	VersionCmd VersionCmd `cmd:"" name:"version" help:"Show detailed version information"`
 }
