@@ -8,9 +8,10 @@ package tui
 
 import (
 	"charm.land/bubbles/v2/key"
-	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
 
 type focusPane int
@@ -22,8 +23,8 @@ const (
 
 type indexModel struct {
 	store        Store
-	tags         list.Model
-	resources    list.Model
+	tags         scrolllist.Model
+	resources    scrolllist.Model
 	selectedTags map[string]struct{}
 	hoveredTag   string
 	focus        focusPane
@@ -56,14 +57,10 @@ func newPaneList(
 	styles styles,
 	focused bool,
 	selected map[string]struct{},
-) list.Model {
-	l := list.New(nil, newCompactItemDelegate(styles, focused, selected), 0, 0)
+) scrolllist.Model {
+	l := scrolllist.New(nil, newCompactItemDelegate(styles, focused, selected), 0, 0)
 	l.Title = title
-	l.SetShowHelp(false)
-	l.SetShowStatusBar(false)
-	l.DisableQuitKeybindings()
-	l.SetShowPagination(false)
-	l.Styles.Title = styles.selectedItem
+	l.TitleStyle = styles.selectedItem.PaddingBottom(1)
 	return l
 }
 
@@ -114,13 +111,13 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tagCountsLoadedMsg:
-		cmd := m.tags.SetItems(msg)
-		return m, tea.Batch(cmd, m.syncHoveredTagResources())
+		m.tags.SetItems(msg)
+		return m, m.syncHoveredTagResources()
 
 	case resourcesLoadedMsg:
-		cmd := m.resources.SetItems(msg)
+		m.resources.SetItems(msg)
 		m.resizeLists()
-		return m, cmd
+		return m, nil
 
 	case errMsg:
 		m.err = msg
@@ -189,7 +186,7 @@ func (m indexModel) View() tea.View {
 	return tea.NewView(panes)
 }
 
-func (m indexModel) focusedList() list.Model {
+func (m indexModel) focusedList() scrolllist.Model {
 	if m.focus == focusResources {
 		return m.resources
 	}
@@ -232,7 +229,7 @@ func (m *indexModel) syncHoveredTagResources() tea.Cmd {
 	if !ok {
 		if m.hoveredTag != "" {
 			m.hoveredTag = ""
-			return m.resources.SetItems(nil)
+			m.resources.SetItems(nil)
 		}
 		return nil
 	}

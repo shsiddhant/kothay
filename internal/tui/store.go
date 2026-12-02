@@ -10,10 +10,10 @@ import (
 	"context"
 	"time"
 
-	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/shsiddhant/kothay/internal/db"
+	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
 
 type Store interface {
@@ -22,8 +22,8 @@ type Store interface {
 }
 
 type (
-	tagCountsLoadedMsg []list.Item
-	resourcesLoadedMsg []list.Item
+	tagCountsLoadedMsg []scrolllist.Item
+	resourcesLoadedMsg []scrolllist.Item
 	errMsg             error
 )
 
@@ -37,7 +37,7 @@ func loadTagCountsCmd(store Store, rawSegment string) tea.Cmd {
 			return errMsg(err)
 		}
 
-		items := make([]list.Item, len(counts))
+		items := make([]scrolllist.Item, len(counts))
 		for i, c := range counts {
 			items[i] = tagItem{TagCount: c}
 		}
@@ -55,7 +55,7 @@ func findResourcesCmd(store Store, rawTagSegments []string) tea.Cmd {
 			return errMsg(err)
 		}
 
-		items := make([]list.Item, len(res))
+		items := make([]scrolllist.Item, len(res))
 		for i, r := range res {
 			items[i] = resourceItem{Resource: r}
 		}

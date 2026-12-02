@@ -11,19 +11,14 @@ import (
 	"io"
 	"os"
 
-	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/shsiddhant/kothay/internal/db"
+	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
-
-type titledItem interface {
-	list.Item
-	Title() string
-}
 
 type tagItem struct {
 	db.TagCount
@@ -53,20 +48,22 @@ func newCompactItemDelegate(
 	return compactItemDelegate{styles: styles, focused: focused, selected: selected}
 }
 
-func (d compactItemDelegate) Height() int                             { return 1 }
-func (d compactItemDelegate) Spacing() int                            { return 0 }
-func (d compactItemDelegate) Update(_ tea.Msg, _ *list.Model) tea.Cmd { return nil }
+func (d compactItemDelegate) Height() int  { return 1 }
+func (d compactItemDelegate) Spacing() int { return 0 }
+
+func (d compactItemDelegate) Update(
+	_ tea.Msg,
+	_ *scrolllist.Model,
+) tea.Cmd {
+	return nil
+}
 
 func (d compactItemDelegate) Render(
 	w io.Writer,
-	m list.Model,
+	m scrolllist.Model,
 	index int,
-	listItem list.Item,
+	item scrolllist.Item,
 ) {
-	ti, ok := listItem.(titledItem)
-	if !ok {
-		return
-	}
 
 	style := d.styles.item
 	if index == m.Index() && d.focused {
@@ -74,12 +71,12 @@ func (d compactItemDelegate) Render(
 	}
 
 	prefix := " "
-	if _, ok := d.selected[ti.FilterValue()]; ok {
+	if _, ok := d.selected[item.FilterValue()]; ok {
 		prefix = "▌"
 	}
 
 	suffix := ""
-	if r, ok := listItem.(resourceItem); ok && r.IsDir {
+	if r, ok := item.(resourceItem); ok && r.IsDir {
 		suffix = string(os.PathSeparator)
 	}
 
@@ -92,7 +89,7 @@ func (d compactItemDelegate) Render(
 		),
 	)
 
-	title := prefix + ansi.Truncate(ti.Title(), maxWidth, "…") + suffix
+	title := prefix + ansi.Truncate(item.Title(), maxWidth, "…") + suffix
 
 	fmt.Fprint(w, style.Render(title))
 }
