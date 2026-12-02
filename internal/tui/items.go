@@ -13,6 +13,7 @@ import (
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -67,32 +68,31 @@ func (d compactItemDelegate) Render(
 		return
 	}
 
-	title := ti.Title()
+	style := d.styles.item
+	if index == m.Index() && d.focused {
+		style = d.styles.selectedItem
+	}
 
+	prefix := " "
 	if _, ok := d.selected[ti.FilterValue()]; ok {
-		title = "▌" + title
-	} else {
-		title = " " + title
+		prefix = "▌"
 	}
 
-	maxWidth := max(0, m.Width()-2)
+	suffix := ""
 	if r, ok := listItem.(resourceItem); ok && r.IsDir {
-		title = ansi.Truncate(title, max(0, maxWidth-1), "…") +
-			string(os.PathSeparator)
-	} else {
-		title = ansi.Truncate(title, maxWidth, "…")
+		suffix = string(os.PathSeparator)
 	}
 
-	fn := d.styles.item.Render
-	if index == m.Index() {
-		selStyle := d.styles.item
-		if d.focused {
-			selStyle = d.styles.selectedItem
-		}
-		fn = func(s ...string) string {
-			return selStyle.Render(s...)
-		}
-	}
+	maxWidth := max(
+		0,
+		m.Width()-style.GetHorizontalFrameSize()-lipgloss.Width(
+			prefix,
+		)-lipgloss.Width(
+			suffix,
+		),
+	)
 
-	fmt.Fprint(w, fn(title))
+	title := prefix + ansi.Truncate(ti.Title(), maxWidth, "…") + suffix
+
+	fmt.Fprint(w, style.Render(title))
 }

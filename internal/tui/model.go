@@ -118,9 +118,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 
-		leftW, rightW, innerH := m.paneSizes()
-		m.tags.SetSize(leftW, innerH)
-		m.resources.SetSize(rightW, innerH)
+		dims := m.paneSizes()
+		m.tags.SetSize(dims.leftInnerW, dims.innerH)
+		m.resources.SetSize(dims.rightInnerW, dims.innerH)
 		return m, nil
 
 	case tagCountsLoadedMsg:
@@ -129,8 +129,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case resourcesLoadedMsg:
 		cmd := m.resources.SetItems(msg)
-		_, rightW, innerH := m.paneSizes()
-		m.resources.SetSize(rightW, innerH)
+		dims := m.paneSizes()
+		m.resources.SetSize(dims.rightInnerW, dims.innerH)
 		return m, cmd
 
 	case errMsg:
@@ -179,7 +179,7 @@ func (m Model) View() tea.View {
 		return tea.NewView("Error: " + m.err.Error())
 	}
 
-	leftW, rightW, innerH := m.paneSizes()
+	dims := m.paneSizes()
 
 	leftStyle := m.styles.pane
 	rightStyle := m.styles.pane
@@ -189,11 +189,11 @@ func (m Model) View() tea.View {
 		rightStyle = m.styles.activePane
 	}
 
-	leftPane := leftStyle.Width(leftW).
-		Height(innerH).
+	leftPane := leftStyle.Width(dims.leftOuterW).
+		Height(dims.innerH).
 		Render(m.tags.View())
-	rightPane := rightStyle.Width(rightW).
-		Height(innerH).
+	rightPane := rightStyle.Width(dims.rightOuterW).
+		Height(dims.innerH).
 		Render(m.resources.View())
 
 	panes := lipgloss.JoinHorizontal(lipgloss.Top, leftPane, rightPane)
@@ -276,11 +276,27 @@ func (m Model) setFocus(next focusPane) Model {
 	return m
 }
 
-func (m Model) paneSizes() (int, int, int) {
-	leftW := max(20, m.width/3)
-	rightW := max(20, m.width-leftW-4)
+type paneDimensions struct {
+	leftOuterW  int
+	rightOuterW int
+	leftInnerW  int
+	rightInnerW int
+	innerH      int
+}
 
+func (m Model) paneSizes() paneDimensions {
+	frameW := m.styles.pane.GetHorizontalFrameSize()
+	frameH := m.styles.pane.GetVerticalFrameSize()
+
+	leftOuterW := max(20, m.width/3)
+	rightOuterW := max(20, m.width-leftOuterW)
 	footerH := lipgloss.Height(m.footerView())
-	innerH := max(0, m.height-footerH-m.styles.pane.GetVerticalFrameSize())
-	return leftW, rightW, innerH
+
+	return paneDimensions{
+		leftOuterW:  leftOuterW,
+		rightOuterW: rightOuterW,
+		leftInnerW:  max(0, leftOuterW-frameW),
+		rightInnerW: max(0, rightOuterW-frameW),
+		innerH:      max(0, m.height-footerH-frameH),
+	}
 }
