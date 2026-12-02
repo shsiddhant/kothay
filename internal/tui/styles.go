@@ -16,11 +16,13 @@ var (
 )
 
 type styles struct {
-	pane         lipgloss.Style
-	activePane   lipgloss.Style
-	item         lipgloss.Style
-	selectedItem lipgloss.Style
-	footer       lipgloss.Style
+	activeTabStyle   lipgloss.Style
+	inactiveTabStyle lipgloss.Style
+	pane             lipgloss.Style
+	activePane       lipgloss.Style
+	item             lipgloss.Style
+	selectedItem     lipgloss.Style
+	footer           lipgloss.Style
 }
 
 func defaultStyles() styles {
@@ -31,10 +33,14 @@ func defaultStyles() styles {
 
 	itemStyle := lipgloss.NewStyle().PaddingLeft(2)
 
+	tabStyle := lipgloss.NewStyle().Padding(0, 2)
+
 	return styles{
-		pane:       pane,
-		activePane: pane.BorderForeground(ColorPrimary),
-		item:       itemStyle,
+		activeTabStyle:   tabStyle.Foreground(ColorPrimary).Bold(true),
+		inactiveTabStyle: tabStyle.Foreground(ColorMuted),
+		pane:             pane,
+		activePane:       pane.BorderForeground(ColorPrimary),
+		item:             itemStyle,
 		selectedItem: itemStyle.
 			Foreground(ColorPrimary).
 			Bold(true),
