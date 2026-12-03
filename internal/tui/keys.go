@@ -53,3 +53,21 @@ func defaultIndexKeyMap() indexKeyMap {
 		Open: key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open path")),
 	}
 }
+
+type browserKeyMap struct {
+	Left  key.Binding
+	Right key.Binding
+}
+
+func defaultBrowserKeyMap() browserKeyMap {
+	return browserKeyMap{
+		Left: key.NewBinding(
+			key.WithKeys("left", "h"),
+			key.WithHelp("←/h", "parent dir"),
+		),
+		Right: key.NewBinding(
+			key.WithKeys("right", "l"),
+			key.WithHelp("→/l", "open dir"),
+		),
+	}
+}

@@ -145,6 +145,12 @@ func (m *Model) SetSize(width, height int) {
 	m.UpdateViewport()
 }
 
+func (m *Model) ResetCursor() {
+	m.cursor = 0
+	m.viewport.SetYOffset(0)
+	m.UpdateViewport()
+}
+
 func (m *Model) SetDelegate(d ItemDelegate) {
 	m.delegate = d
 	m.UpdateViewport()

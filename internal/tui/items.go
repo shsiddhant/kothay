@@ -23,6 +23,11 @@ import (
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
 
+type pathItem interface {
+	scrolllist.Item
+	Dir() bool
+}
+
 type tagItem struct {
 	db.TagCount
 }
@@ -36,6 +41,7 @@ type resourceItem struct {
 
 func (r resourceItem) FilterValue() string { return r.Path }
 func (r resourceItem) Title() string       { return r.Path }
+func (r resourceItem) Dir() bool           { return r.IsDir }
 
 type openResourceMsg struct {
 	name string
@@ -106,7 +112,7 @@ func (d compactItemDelegate) Render(
 	}
 
 	suffix := ""
-	if r, ok := item.(resourceItem); ok && r.IsDir {
+	if pi, ok := item.(pathItem); ok && pi.Dir() {
 		suffix = string(os.PathSeparator)
 	}
 

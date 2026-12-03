@@ -53,7 +53,7 @@ func NewModel(store Store) model {
 		Ellipsis:       fg.Faint(true),
 	}
 	return model{
-		tabs:   []Tab{newIndexModel(store, styles), browserModel{}},
+		tabs:   []Tab{newIndexModel(store, styles), newBrowserModel(styles)},
 		alerts: alerts,
 		keys:   keys,
 		styles: styles,
@@ -124,9 +124,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.tabs[i] = updated.(Tab)
 			cmds = append(cmds, cmd)
 		}
-		alertCmd := m.alerts.Update(msg)
-		cmds = append(cmds, alertCmd)
-		return m, tea.Batch(cmds...)
 
 	case tea.KeyMsg:
 		switch {
@@ -138,11 +135,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 		}
+		updated, tabCmd := m.tabs[m.activeTab].Update(msg)
+		m.tabs[m.activeTab] = updated.(Tab)
+		cmds = append(cmds, tabCmd)
+	default:
+		for i := range m.tabs {
+			updated, tabCmd := m.tabs[i].Update(msg)
+			m.tabs[i] = updated.(Tab)
+			cmds = append(cmds, tabCmd)
+		}
 	}
-
-	updated, tabCmd := m.tabs[m.activeTab].Update(msg)
-	m.tabs[m.activeTab] = updated.(Tab)
-	cmds = append(cmds, tabCmd)
 
 	alertCmd := m.alerts.Update(msg)
 	cmds = append(cmds, alertCmd)
