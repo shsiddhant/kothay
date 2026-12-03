@@ -14,6 +14,10 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"github.com/shsiddhant/kothay/internal/tui/browser"
+	"github.com/shsiddhant/kothay/internal/tui/common"
+	"github.com/shsiddhant/kothay/internal/tui/index"
 )
 
 type Tab interface {
@@ -28,20 +32,20 @@ type model struct {
 	tabs      []Tab
 	alerts    AlertManager
 	keys      globalKeyMap
-	styles    styles
+	styles    common.Styles
 	width     int
 	height    int
 	help      help.Model
 }
 
-func NewModel(store Store) model {
-	styles := defaultStyles()
+func NewModel(store common.Store) model {
+	styles := common.DefaultStyles()
 	keys := defaultGlobalKeyMap()
 
-	alerts := NewAlertManager(styles.infoStyle, styles.errStyle)
+	alerts := NewAlertManager(styles.InfoStyle, styles.ErrStyle)
 
 	h := help.New()
-	fg := styles.footer
+	fg := styles.Footer
 
 	h.Styles = help.Styles{
 		ShortKey:       fg.Bold(true),
@@ -53,7 +57,7 @@ func NewModel(store Store) model {
 		Ellipsis:       fg.Faint(true),
 	}
 	return model{
-		tabs:   []Tab{newIndexModel(store, styles), newBrowserModel(styles)},
+		tabs:   []Tab{index.New(store, styles), browser.New(styles)},
 		alerts: alerts,
 		keys:   keys,
 		styles: styles,
@@ -88,13 +92,13 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 	switch msg := msg.(type) {
-	case openResourceMsg:
-		if msg.err != nil {
+	case common.OpenResourceMsg:
+		if msg.Err != nil {
 			cmds = append(
 				cmds,
 				m.alerts.Show(
 					AlertError,
-					fmt.Sprintf("Failed to open %s: %v", msg.name, msg.err),
+					fmt.Sprintf("Failed to open %s: %v", msg.Name, msg.Err),
 					3*time.Second,
 				),
 			)
@@ -103,7 +107,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				cmds,
 				m.alerts.Show(
 					AlertInfo,
-					fmt.Sprintf("Opening %s ...", msg.name),
+					fmt.Sprintf("Opening %s ...", msg.Name),
 					2*time.Second,
 				),
 			)
@@ -175,10 +179,10 @@ func (m model) renderHeader() string {
 		if i == m.activeTab {
 			rendered = append(
 				rendered,
-				m.styles.activeTabStyle.Render(tab.Title()),
+				m.styles.ActiveTabStyle.Render(tab.Title()),
 			)
 		} else {
-			rendered = append(rendered, m.styles.inactiveTabStyle.Render(tab.Title()))
+			rendered = append(rendered, m.styles.InactiveTabStyle.Render(tab.Title()))
 		}
 	}
 	row := lipgloss.JoinHorizontal(lipgloss.Top, rendered...)
@@ -186,5 +190,5 @@ func (m model) renderHeader() string {
 }
 
 func (m model) renderFooter() string {
-	return m.styles.footer.Width(m.width).Render(m.help.View(m))
+	return m.styles.Footer.Width(m.width).Render(m.help.View(m))
 }

@@ -4,18 +4,16 @@
    SPDX-License-Identifier: GPL-3.0-or-later
 */
 
-package tui
+package browser
 
 import (
-	"cmp"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/shsiddhant/kothay/internal/tui/common"
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
 
@@ -39,19 +37,19 @@ type dirLoadedMsg struct {
 type browserModel struct {
 	currentDir string
 	items      scrolllist.Model
-	styles     styles
-	keys       browserKeyMap
+	styles     common.Styles
+	keys       KeyMap
 	err        error
 	width      int
 	height     int
 }
 
-func newBrowserModel(styles styles) browserModel {
-	keys := defaultBrowserKeyMap()
+func New(styles common.Styles) browserModel {
+	keys := DefaultKeyMap()
 	currentDir, err := os.Getwd()
 
 	selected := make(map[string]struct{})
-	items := newPaneList("", styles, true, selected)
+	items := scrolllist.NewPaneList("", styles, true, selected)
 	return browserModel{
 		currentDir: currentDir,
 		items:      items,
@@ -142,67 +140,19 @@ func (m browserModel) View() tea.View {
 	if m.err != nil {
 		return tea.NewView("Error: " + m.err.Error())
 	}
-	frameH := m.styles.activePane.GetVerticalFrameSize()
-	content := m.styles.activePane.Width(m.width).
+	frameH := m.styles.ActivePane.GetVerticalFrameSize()
+	content := m.styles.ActivePane.Width(m.width).
 		Height(m.height - frameH).
 		Render(m.items.View())
 
 	return tea.NewView(content)
 }
 
-func loadItemsCmd(path string, resetCursor bool) tea.Cmd {
-	return func() tea.Msg {
-		entries, err := os.ReadDir(path)
-		if err != nil {
-			return errMsg(err)
-		}
-		items := make([]scrolllist.Item, 0, len(entries))
-
-		for _, entry := range entries {
-			entryName := entry.Name()
-			fullPath := filepath.Join(path, entry.Name())
-			isDir := entry.IsDir()
-
-			if entry.Type()&os.ModeSymlink != 0 {
-				if info, err := os.Stat(fullPath); err == nil {
-					isDir = info.IsDir()
-				}
-			}
-
-			items = append(
-				items,
-				browserItem{
-					name:     entryName,
-					sortName: strings.ToLower(entryName),
-					path:     fullPath,
-					isDir:    isDir,
-				},
-			)
-		}
-
-		slices.SortFunc(items, func(a, b scrolllist.Item) int {
-			itemA, itemB := a.(browserItem), b.(browserItem)
-			if itemA.isDir != itemB.isDir {
-				if itemA.isDir {
-					return -1
-				}
-				return 1
-			}
-			if itemA.sortName != itemB.sortName {
-				return cmp.Compare(itemA.sortName, itemB.sortName)
-			}
-			return cmp.Compare(itemA.name, itemB.name)
-		})
-
-		return dirLoadedMsg{path: path, items: items, resetCursor: resetCursor}
-	}
-}
-
 func (m *browserModel) resizeItems() {
 	if m.width == 0 || m.height == 0 {
 		return
 	}
-	frameW := m.styles.activePane.GetHorizontalFrameSize()
-	frameH := m.styles.activePane.GetVerticalFrameSize()
+	frameW := m.styles.ActivePane.GetHorizontalFrameSize()
+	frameH := m.styles.ActivePane.GetVerticalFrameSize()
 	m.items.SetSize(m.width-frameW, m.height-frameH)
 }

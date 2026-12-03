@@ -4,7 +4,7 @@
    SPDX-License-Identifier: GPL-3.0-or-later
 */
 
-package tui
+package index
 
 import (
 	"context"
@@ -12,14 +12,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/shsiddhant/kothay/internal/db"
+	"github.com/shsiddhant/kothay/internal/tui/common"
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
-
-type Store interface {
-	FindResources(ctx context.Context, rawTagSegments []string) ([]db.Resource, error)
-	GetTagCounts(ctx context.Context, rawSegment string) ([]db.TagCount, error)
-}
 
 type (
 	tagCountsLoadedMsg []scrolllist.Item
@@ -27,7 +22,7 @@ type (
 	errMsg             error
 )
 
-func loadTagCountsCmd(store Store, rawSegment string) tea.Cmd {
+func loadTagCountsCmd(store common.Store, rawSegment string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -45,7 +40,7 @@ func loadTagCountsCmd(store Store, rawSegment string) tea.Cmd {
 	}
 }
 
-func findResourcesCmd(store Store, rawTagSegments []string) tea.Cmd {
+func findResourcesCmd(store common.Store, rawTagSegments []string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()

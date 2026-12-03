@@ -4,13 +4,14 @@
    SPDX-License-Identifier: GPL-3.0-or-later
 */
 
-package tui
+package index
 
 import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/shsiddhant/kothay/internal/tui/common"
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
 
@@ -22,24 +23,24 @@ const (
 )
 
 type indexModel struct {
-	store        Store
+	store        common.Store
 	tags         scrolllist.Model
 	resources    scrolllist.Model
 	selectedTags map[string]struct{}
 	hoveredTag   string
 	focus        focusPane
-	styles       styles
-	keys         indexKeyMap
+	styles       common.Styles
+	keys         KeyMap
 	err          error
 	width        int
 	height       int
 }
 
-func newIndexModel(store Store, styles styles) indexModel {
-	keys := defaultIndexKeyMap()
+func New(store common.Store, styles common.Styles) indexModel {
+	keys := DefaultKeyMap()
 	selectedTags := make(map[string]struct{})
-	tagsList := newPaneList("Tags", styles, true, selectedTags)
-	resourcesList := newPaneList("Resources", styles, false, nil)
+	tagsList := scrolllist.NewPaneList("Tags", styles, true, selectedTags)
+	resourcesList := scrolllist.NewPaneList("Resources", styles, false, nil)
 
 	return indexModel{
 		store:        store,
@@ -50,18 +51,6 @@ func newIndexModel(store Store, styles styles) indexModel {
 		styles:       styles,
 		keys:         keys,
 	}
-}
-
-func newPaneList(
-	title string,
-	styles styles,
-	focused bool,
-	selected map[string]struct{},
-) scrolllist.Model {
-	l := scrolllist.New(nil, newCompactItemDelegate(styles, focused, selected), 0, 0)
-	l.Title = title
-	l.TitleStyle = styles.selectedItem.PaddingBottom(1)
-	return l
 }
 
 func (m indexModel) Init() tea.Cmd {
@@ -145,7 +134,7 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			case m.focus == focusResources && key.Matches(msg, m.keys.Open):
 				if selected, ok := m.resources.SelectedItem().(resourceItem); ok {
-					return m, selected.openWithXDG()
+					return m, common.OpenWithXDG(selected.Path, selected.IsDir)
 				}
 				return m, nil
 			}
@@ -176,12 +165,12 @@ func (m indexModel) View() tea.View {
 
 	dims := m.paneSizes()
 
-	leftStyle := m.styles.pane
-	rightStyle := m.styles.pane
+	leftStyle := m.styles.Pane
+	rightStyle := m.styles.Pane
 	if m.focus == focusTags {
-		leftStyle = m.styles.activePane
+		leftStyle = m.styles.ActivePane
 	} else {
-		rightStyle = m.styles.activePane
+		rightStyle = m.styles.ActivePane
 	}
 
 	leftPane := leftStyle.Width(dims.leftOuterW).
@@ -256,10 +245,18 @@ func (m indexModel) setFocus(next focusPane) indexModel {
 	}
 	m.focus = next
 	m.tags.SetDelegate(
-		newCompactItemDelegate(m.styles, m.focus == focusTags, m.selectedTags),
+		scrolllist.NewCompactItemDelegate(
+			m.styles,
+			m.focus == focusTags,
+			m.selectedTags,
+		),
 	)
 	m.resources.SetDelegate(
-		newCompactItemDelegate(m.styles, m.focus == focusResources, m.selectedTags),
+		scrolllist.NewCompactItemDelegate(
+			m.styles,
+			m.focus == focusResources,
+			m.selectedTags,
+		),
 	)
 	return m
 }
@@ -273,8 +270,8 @@ type paneDimensions struct {
 }
 
 func (m indexModel) paneSizes() paneDimensions {
-	frameW := m.styles.pane.GetHorizontalFrameSize()
-	frameH := m.styles.pane.GetVerticalFrameSize()
+	frameW := m.styles.Pane.GetHorizontalFrameSize()
+	frameH := m.styles.Pane.GetVerticalFrameSize()
 
 	leftOuterW := max(20, m.width/3)
 	rightOuterW := max(20, m.width-leftOuterW)

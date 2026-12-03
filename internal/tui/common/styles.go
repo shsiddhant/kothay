@@ -4,7 +4,7 @@
    SPDX-License-Identifier: GPL-3.0-or-later
 */
 
-package tui
+package common
 
 import (
 	"charm.land/lipgloss/v2"
@@ -17,19 +17,19 @@ var (
 	ColorError   = lipgloss.Color("9")   //Red
 )
 
-type styles struct {
-	activeTabStyle   lipgloss.Style
-	inactiveTabStyle lipgloss.Style
-	pane             lipgloss.Style
-	activePane       lipgloss.Style
-	item             lipgloss.Style
-	selectedItem     lipgloss.Style
-	footer           lipgloss.Style
-	infoStyle        lipgloss.Style
-	errStyle         lipgloss.Style
+type Styles struct {
+	ActiveTabStyle   lipgloss.Style
+	InactiveTabStyle lipgloss.Style
+	Pane             lipgloss.Style
+	ActivePane       lipgloss.Style
+	Item             lipgloss.Style
+	SelectedItem     lipgloss.Style
+	Footer           lipgloss.Style
+	InfoStyle        lipgloss.Style
+	ErrStyle         lipgloss.Style
 }
 
-func defaultStyles() styles {
+func DefaultStyles() Styles {
 	pane := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(ColorMuted).
@@ -43,18 +43,18 @@ func defaultStyles() styles {
 	infoStyle := alertStyle.BorderForeground(ColorGreen).Foreground(ColorGreen)
 	errStyle := alertStyle.BorderForeground(ColorError).Foreground(ColorError)
 
-	return styles{
-		activeTabStyle:   tabStyle.Foreground(ColorPrimary).Bold(true),
-		inactiveTabStyle: tabStyle.Foreground(ColorMuted),
-		pane:             pane,
-		activePane:       pane.BorderForeground(ColorPrimary),
-		item:             itemStyle,
-		selectedItem: itemStyle.
+	return Styles{
+		ActiveTabStyle:   tabStyle.Foreground(ColorPrimary).Bold(true),
+		InactiveTabStyle: tabStyle.Foreground(ColorMuted),
+		Pane:             pane,
+		ActivePane:       pane.BorderForeground(ColorPrimary),
+		Item:             itemStyle,
+		SelectedItem: itemStyle.
 			Foreground(ColorPrimary).
 			Bold(true),
-		footer: lipgloss.NewStyle().Foreground(lipgloss.NoColor{}),
+		Footer: lipgloss.NewStyle().Foreground(lipgloss.NoColor{}),
 
-		infoStyle: infoStyle,
-		errStyle:  errStyle,
+		InfoStyle: infoStyle,
+		ErrStyle:  errStyle,
 	}
 }
