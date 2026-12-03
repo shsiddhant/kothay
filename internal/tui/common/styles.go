@@ -24,6 +24,7 @@ type Styles struct {
 	ActivePane       lipgloss.Style
 	ListTitle        lipgloss.Style
 	Item             lipgloss.Style
+	StyledItem       lipgloss.Style
 	SelectedItem     lipgloss.Style
 	Footer           lipgloss.Style
 	InfoStyle        lipgloss.Style
@@ -52,6 +53,7 @@ func DefaultStyles() Styles {
 		ActivePane:       pane.BorderForeground(ColorPrimary),
 		ListTitle:        coloredItemStyle.PaddingBottom(1),
 		Item:             itemStyle,
+		StyledItem:       coloredItemStyle,
 		SelectedItem:     coloredItemStyle.Reverse(true),
 		Footer:           lipgloss.NewStyle().Foreground(lipgloss.NoColor{}),
 

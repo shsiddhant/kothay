@@ -23,6 +23,11 @@ type pathItem interface {
 	Dir() bool
 }
 
+type styledDirItem interface {
+	pathItem
+	StyleDir() bool
+}
+
 func NewPaneList(
 	title string,
 	styles common.Styles,
@@ -66,7 +71,19 @@ func (d compactItemDelegate) Render(
 	item Item,
 ) {
 
+	isDir := false
+	styleDir := false
+	if pi, ok := item.(pathItem); ok && pi.Dir() {
+		isDir = true
+		if sdi, ok := item.(styledDirItem); ok && sdi.StyleDir() {
+			styleDir = true
+		}
+	}
+
 	style := d.styles.Item
+	if styleDir {
+		style = d.styles.StyledItem
+	}
 	if index == m.Index() && d.focused {
 		style = d.styles.SelectedItem
 	}
@@ -77,7 +94,7 @@ func (d compactItemDelegate) Render(
 	}
 
 	suffix := ""
-	if pi, ok := item.(pathItem); ok && pi.Dir() {
+	if isDir {
 		suffix = string(os.PathSeparator)
 	}
 

@@ -27,6 +27,7 @@ type browserItem struct {
 func (b browserItem) FilterValue() string { return b.path }
 func (b browserItem) Title() string       { return b.name }
 func (b browserItem) Dir() bool           { return b.isDir }
+func (b browserItem) StyleDir() bool      { return b.isDir }
 
 type dirLoadedMsg struct {
 	path        string
