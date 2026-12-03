@@ -31,7 +31,7 @@ func NewPaneList(
 ) Model {
 	l := New(nil, NewCompactItemDelegate(styles, focused, selected), 0, 0)
 	l.Title = title
-	l.TitleStyle = styles.SelectedItem.PaddingBottom(1)
+	l.TitleStyle = styles.ListTitle
 	return l
 }
 
@@ -92,5 +92,5 @@ func (d compactItemDelegate) Render(
 
 	title := prefix + ansi.Truncate(item.Title(), maxWidth, "…") + suffix
 
-	fmt.Fprint(w, style.Render(title))
+	fmt.Fprint(w, style.Width(m.Width()).Render(title))
 }
