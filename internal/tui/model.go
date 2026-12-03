@@ -7,6 +7,9 @@
 package tui
 
 import (
+	"fmt"
+	"time"
+
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -23,6 +26,7 @@ type Tab interface {
 type model struct {
 	activeTab int
 	tabs      []Tab
+	alerts    AlertManager
 	keys      globalKeyMap
 	styles    styles
 	width     int
@@ -33,6 +37,8 @@ type model struct {
 func NewModel(store Store) model {
 	styles := defaultStyles()
 	keys := defaultGlobalKeyMap()
+
+	alerts := NewAlertManager(styles.infoStyle, styles.errStyle)
 
 	h := help.New()
 	fg := styles.footer
@@ -48,6 +54,7 @@ func NewModel(store Store) model {
 	}
 	return model{
 		tabs:   []Tab{newIndexModel(store, styles), browserModel{}},
+		alerts: alerts,
 		keys:   keys,
 		styles: styles,
 		help:   h,
@@ -79,7 +86,28 @@ func (m model) Init() tea.Cmd {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmds []tea.Cmd
 	switch msg := msg.(type) {
+	case openResourceMsg:
+		if msg.err != nil {
+			cmds = append(
+				cmds,
+				m.alerts.Show(
+					AlertError,
+					fmt.Sprintf("Failed to open %s: %v", msg.name, msg.err),
+					3*time.Second,
+				),
+			)
+		} else {
+			cmds = append(
+				cmds,
+				m.alerts.Show(
+					AlertInfo,
+					fmt.Sprintf("Opening %s ...", msg.name),
+					2*time.Second,
+				),
+			)
+		}
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
@@ -91,12 +119,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			Height: msg.Height - headerH - footerH,
 		}
 
-		var cmds []tea.Cmd
 		for i := range m.tabs {
 			updated, cmd := m.tabs[i].Update(childMsg)
 			m.tabs[i] = updated.(Tab)
 			cmds = append(cmds, cmd)
 		}
+		alertCmd := m.alerts.Update(msg)
+		cmds = append(cmds, alertCmd)
 		return m, tea.Batch(cmds...)
 
 	case tea.KeyMsg:
@@ -111,9 +140,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	updated, cmd := m.tabs[m.activeTab].Update(msg)
+	updated, tabCmd := m.tabs[m.activeTab].Update(msg)
 	m.tabs[m.activeTab] = updated.(Tab)
-	return m, cmd
+	cmds = append(cmds, tabCmd)
+
+	alertCmd := m.alerts.Update(msg)
+	cmds = append(cmds, alertCmd)
+
+	return m, tea.Batch(cmds...)
 }
 
 func (m model) View() tea.View {
@@ -127,6 +161,7 @@ func (m model) View() tea.View {
 		m.tabs[m.activeTab].View().Content,
 		m.renderFooter(),
 	)
+	content = m.alerts.Overlay(content, m.width, m.height)
 	v := tea.NewView(content)
 	v.AltScreen = true
 	return v

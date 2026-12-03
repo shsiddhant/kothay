@@ -86,7 +86,9 @@ func (m indexModel) ShortHelp() []key.Binding {
 			[]key.Binding{m.keys.Left, m.keys.Right, m.keys.Toggle, m.keys.Clear},
 			active.ShortHelp()...)
 	}
-	return append([]key.Binding{m.keys.Left, m.keys.Right}, active.ShortHelp()...)
+	return append(
+		[]key.Binding{m.keys.Left, m.keys.Right, m.keys.Open},
+		active.ShortHelp()...)
 }
 
 func (m indexModel) FullHelp() [][]key.Binding {
@@ -99,7 +101,9 @@ func (m indexModel) FullHelp() [][]key.Binding {
 			[][]key.Binding{{m.keys.Left, m.keys.Right, m.keys.Toggle, m.keys.Clear}},
 			active.FullHelp()...)
 	}
-	return append([][]key.Binding{{m.keys.Left, m.keys.Right}}, active.FullHelp()...)
+	return append(
+		[][]key.Binding{{m.keys.Left, m.keys.Right}, {m.keys.Open}},
+		active.FullHelp()...)
 }
 
 func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -137,6 +141,11 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					clear(m.selectedTags)
 					m.hoveredTag = ""
 					return m, m.syncHoveredTagResources()
+				}
+				return m, nil
+			case m.focus == focusResources && key.Matches(msg, m.keys.Open):
+				if selected, ok := m.resources.SelectedItem().(resourceItem); ok {
+					return m, selected.openWithXDG()
 				}
 				return m, nil
 			}

@@ -31,6 +31,8 @@ type indexKeyMap struct {
 	Right  key.Binding
 	Toggle key.Binding
 	Clear  key.Binding
+
+	Open key.Binding
 }
 
 func defaultIndexKeyMap() indexKeyMap {
@@ -48,5 +50,6 @@ func defaultIndexKeyMap() indexKeyMap {
 			key.WithKeys("c"),
 			key.WithHelp("c", "clear tags selection"),
 		),
+		Open: key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open path")),
 	}
 }

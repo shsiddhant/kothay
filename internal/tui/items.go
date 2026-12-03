@@ -7,9 +7,12 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -33,6 +36,33 @@ type resourceItem struct {
 
 func (r resourceItem) FilterValue() string { return r.Path }
 func (r resourceItem) Title() string       { return r.Path }
+
+type openResourceMsg struct {
+	name string
+	err  error
+}
+
+func (r resourceItem) openWithXDG() tea.Cmd {
+	return func() tea.Msg {
+		name := filepath.Base(r.Path)
+		if _, err := os.Stat(r.Path); errors.Is(err, os.ErrNotExist) {
+			kind := "file"
+			if r.IsDir {
+				kind = "directory"
+			}
+			return openResourceMsg{
+				name: name,
+				err:  fmt.Errorf("%s does not exist", kind),
+			}
+		}
+		cmd := exec.Command("xdg-open", r.Path)
+
+		if err := cmd.Run(); err != nil {
+			return openResourceMsg{name: name, err: err}
+		}
+		return openResourceMsg{name: name, err: nil}
+	}
+}
 
 type compactItemDelegate struct {
 	styles   styles
