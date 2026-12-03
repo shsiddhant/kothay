@@ -1,0 +1,19 @@
+version = 1
+
+[[annotations]]
+path = [
+    ".github/**",
+    ".gitignore",
+    ".golangci.yaml",
+    ".goreleaser.yaml",
+    ".pre-commit-config.yaml",
+    "CHANGELOG.md",
+    "README.md",
+    "go.mod",
+    "go.sum",
+    "internal/db/migrations/*.sql",
+    "justfile",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Siddhant Sharma <sharmasiddhant@proton.me>"
+SPDX-License-Identifier = "GPL-3.0-or-later"
