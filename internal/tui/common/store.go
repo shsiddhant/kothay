@@ -15,4 +15,9 @@ import (
 type Store interface {
 	FindResources(ctx context.Context, rawTagSegments []string) ([]db.Resource, error)
 	GetTagCounts(ctx context.Context, rawSegment string) ([]db.TagCount, error)
+	TagResources(
+		ctx context.Context,
+		items []db.ResourceInput,
+		rawTags []string,
+	) (db.TagResult, error)
 }

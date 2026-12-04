@@ -40,6 +40,7 @@ type dirLoadedMsg struct {
 }
 
 type browserModel struct {
+	store      common.Store
 	currentDir string
 	items      scrolllist.Model
 	styles     common.Styles
@@ -49,12 +50,13 @@ type browserModel struct {
 	height     int
 }
 
-func New(styles common.Styles) browserModel {
+func New(store common.Store, styles common.Styles) browserModel {
 	keys := DefaultKeyMap()
 	currentDir, err := os.Getwd()
 
 	items := scrolllist.NewPaneList("", styles, true)
 	return browserModel{
+		store:      store,
 		currentDir: currentDir,
 		items:      items,
 		styles:     styles,
@@ -97,6 +99,12 @@ func (m browserModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
 		}
 		return loadItemsCmd(targetPath, true), nil
 
+	case "tag":
+		if len(cmd.Args) == 0 {
+			return nil, fmt.Errorf("at least one tag is required")
+		}
+		return m.tagItemsCmd(cmd.Args), nil
+
 	default:
 		return nil, fmt.Errorf("unknown command: %s", cmd.Name)
 	}
@@ -108,9 +116,11 @@ func (m browserModel) ShortHelp() []key.Binding {
 		return l.ShortHelp()
 	}
 	if selected, ok := l.SelectedItem().(browserItem); ok && !selected.isDir {
-		return l.ShortHelp()
+		return append([]key.Binding{m.keys.Toggle, m.keys.Clear}, l.ShortHelp()...)
 	}
-	return append([]key.Binding{m.keys.Left, m.keys.Right}, l.ShortHelp()...)
+	return append(
+		[]key.Binding{m.keys.Left, m.keys.Right, m.keys.Clear, m.keys.Toggle},
+		l.ShortHelp()...)
 }
 
 func (m browserModel) FullHelp() [][]key.Binding {
@@ -119,9 +129,11 @@ func (m browserModel) FullHelp() [][]key.Binding {
 		return l.FullHelp()
 	}
 	if selected, ok := l.SelectedItem().(browserItem); ok && !selected.isDir {
-		return l.FullHelp()
+		return append([][]key.Binding{{m.keys.Clear, m.keys.Toggle}}, l.FullHelp()...)
 	}
-	return append([][]key.Binding{{m.keys.Left, m.keys.Right}}, l.FullHelp()...)
+	return append(
+		[][]key.Binding{{m.keys.Left, m.keys.Right, m.keys.Toggle, m.keys.Clear}},
+		l.FullHelp()...)
 }
 
 func (m browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -143,6 +155,13 @@ func (m browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.resizeItems()
 		return m, nil
 
+	case common.TagsUpdatedMsg:
+		if msg.Err == nil {
+			m.items.ClearSelection()
+			m.items.UpdateViewport()
+		}
+		return m, nil
+
 	case errMsg:
 		m.err = msg
 		return m, nil
@@ -161,6 +180,16 @@ func (m browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				parent := filepath.Dir(m.currentDir)
 				if parent != m.currentDir {
 					return m, loadItemsCmd(parent, true)
+				}
+				return m, nil
+			case key.Matches(msg, m.keys.Toggle):
+				m.items.ToggleSelected()
+				m.items.UpdateViewport()
+				return m, nil
+			case key.Matches(msg, m.keys.Clear):
+				if m.items.HasSelected() {
+					m.items.ClearSelection()
+					m.items.UpdateViewport()
 				}
 				return m, nil
 			}

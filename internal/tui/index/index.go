@@ -106,6 +106,12 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.resizeLists()
 		return m, nil
 
+	case common.TagsUpdatedMsg:
+		if msg.Err == nil {
+			return m, loadTagCountsCmd(m.store, "")
+		}
+		return m, nil
+
 	case tagCountsLoadedMsg:
 		m.tags.SetItems(msg)
 		return m, m.syncHoveredTagResources()

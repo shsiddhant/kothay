@@ -72,7 +72,7 @@ func NewModel(store common.Store) model {
 		Ellipsis:       fg.Faint(true),
 	}
 	return model{
-		tabs:         []Tab{index.New(store, styles), browser.New(styles)},
+		tabs:         []Tab{index.New(store, styles), browser.New(store, styles)},
 		alerts:       alerts,
 		keys:         keys,
 		styles:       styles,
@@ -130,6 +130,31 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					2*time.Second,
 				),
 			)
+		}
+	case common.TagsUpdatedMsg:
+		if msg.Err != nil {
+			cmds = append(
+				cmds,
+				m.alerts.Show(
+					AlertError,
+					fmt.Sprintf("Failed to tag resources: %v", msg.Err),
+					3*time.Second,
+				),
+			)
+		} else {
+			cmds = append(
+				cmds,
+				m.alerts.Show(
+					AlertInfo,
+					msg.Summary,
+					2*time.Second,
+				),
+			)
+		}
+		for i := range m.tabs {
+			updated, cmd := m.tabs[i].Update(msg)
+			m.tabs[i] = updated.(Tab)
+			cmds = append(cmds, cmd)
 		}
 	case tea.WindowSizeMsg:
 		m.width = msg.Width

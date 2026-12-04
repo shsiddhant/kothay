@@ -8,6 +8,8 @@ package browser
 
 import (
 	"cmp"
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +17,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/shsiddhant/kothay/internal/db"
+	"github.com/shsiddhant/kothay/internal/tui/common"
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
 
@@ -65,5 +69,48 @@ func loadItemsCmd(path string, resetCursor bool) tea.Cmd {
 		})
 
 		return dirLoadedMsg{path: path, items: items, resetCursor: resetCursor}
+	}
+}
+
+func (m browserModel) tagItemsCmd(tags []string) tea.Cmd {
+	targets := m.items.TargetItems()
+	if len(targets) == 0 {
+		return nil
+	}
+	store := m.store
+
+	return func() tea.Msg {
+		items := make([]db.ResourceInput, 0, len(targets))
+
+		for _, t := range targets {
+			if bi, ok := t.(browserItem); ok {
+				items = append(items, db.ResourceInput{
+					Path:  bi.path,
+					IsDir: bi.isDir,
+				})
+			}
+		}
+		res, err := store.TagResources(context.Background(), items, tags)
+		if err != nil {
+			return common.TagsUpdatedMsg{Err: err}
+		}
+		resStr := "resources"
+		if res.ResourcesTagged == 1 {
+			resStr = "resource"
+		}
+
+		tagStr := "links"
+		if res.TagsAdded == 1 {
+			tagStr = "link"
+		}
+
+		summary := fmt.Sprintf(
+			"Tagged %d %s (%d tag %s added)\n",
+			res.ResourcesTagged,
+			resStr,
+			res.TagsAdded,
+			tagStr,
+		)
+		return common.TagsUpdatedMsg{Summary: summary}
 	}
 }
