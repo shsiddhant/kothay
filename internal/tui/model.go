@@ -28,6 +28,7 @@ type Tab interface {
 	help.KeyMap
 	Title() string
 	CanSwitchTab() bool
+	HandleCommand(cmd prompt.Command) (tea.Cmd, error)
 }
 
 type model struct {
@@ -263,10 +264,14 @@ func (m *model) executeCommand(rawCmd string) tea.Cmd {
 		}
 		return m.alerts.Show(AlertError, err.Error(), 3*time.Second)
 	}
-	cmd := m.alerts.Show(
-		AlertInfo,
-		fmt.Sprintf("Parsed command: %s", promptCmd),
-		2*time.Second,
-	)
-	return cmd
+	switch promptCmd.Name {
+	case "q", "quit":
+		return tea.Quit
+	default:
+		tabCmd, err := m.tabs[m.activeTab].HandleCommand(promptCmd)
+		if err != nil {
+			return m.alerts.Show(AlertError, err.Error(), 3*time.Second)
+		}
+		return tabCmd
+	}
 }

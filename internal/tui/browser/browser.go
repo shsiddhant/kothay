@@ -7,6 +7,7 @@
 package browser
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -14,6 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/shsiddhant/kothay/internal/tui/common"
+	"github.com/shsiddhant/kothay/internal/tui/prompt"
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
 
@@ -63,6 +65,10 @@ func New(styles common.Styles) browserModel {
 func (m browserModel) Init() tea.Cmd      { return loadItemsCmd(m.currentDir, false) }
 func (m browserModel) Title() string      { return "Browser" }
 func (m browserModel) CanSwitchTab() bool { return true }
+
+func (m browserModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
+	return nil, fmt.Errorf("unknown command: %s", cmd.Name)
+}
 
 func (m browserModel) ShortHelp() []key.Binding {
 	l := m.items

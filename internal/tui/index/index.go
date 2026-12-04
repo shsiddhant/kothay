@@ -7,11 +7,14 @@
 package index
 
 import (
+	"fmt"
+
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/shsiddhant/kothay/internal/tui/common"
+	"github.com/shsiddhant/kothay/internal/tui/prompt"
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
 
@@ -63,6 +66,10 @@ func (m indexModel) Title() string {
 
 func (m indexModel) CanSwitchTab() bool {
 	return !m.isFiltering()
+}
+
+func (m indexModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
+	return nil, fmt.Errorf("unknown command: %s", cmd.Name)
 }
 
 func (m indexModel) ShortHelp() []key.Binding {
