@@ -7,6 +7,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/shsiddhant/kothay/internal/tui/browser"
 	"github.com/shsiddhant/kothay/internal/tui/common"
 	"github.com/shsiddhant/kothay/internal/tui/index"
+	"github.com/shsiddhant/kothay/internal/tui/prompt"
 )
 
 type Tab interface {
@@ -160,16 +162,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.commandMode = false
 				m.commandInput.Blur()
 				m.commandInput.Reset()
-				if cmdStr != "" {
-					cmds = append(
-						cmds,
-						m.alerts.Show(
-							AlertInfo,
-							fmt.Sprintf("Command: %s", cmdStr),
-							2*time.Second,
-						),
-					)
+				if cmd := m.executeCommand(cmdStr); cmd != nil {
+					cmds = append(cmds, cmd)
 				}
+
 			default:
 				var inputCmd tea.Cmd
 				m.commandInput, inputCmd = m.commandInput.Update(msg)
@@ -257,4 +253,20 @@ func (m model) renderFooter() string {
 
 func (m model) canSwitchTab() bool {
 	return !m.commandMode && m.tabs[m.activeTab].CanSwitchTab()
+}
+
+func (m *model) executeCommand(rawCmd string) tea.Cmd {
+	promptCmd, err := prompt.Parse(rawCmd)
+	if err != nil {
+		if errors.Is(err, prompt.ErrEmptyCommand) {
+			return nil
+		}
+		return m.alerts.Show(AlertError, err.Error(), 3*time.Second)
+	}
+	cmd := m.alerts.Show(
+		AlertInfo,
+		fmt.Sprintf("Parsed command: %s", promptCmd),
+		2*time.Second,
+	)
+	return cmd
 }
