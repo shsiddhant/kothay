@@ -10,6 +10,8 @@ import (
 	"context"
 	"fmt"
 	"os"
+
+	"github.com/shsiddhant/kothay/internal/utils"
 )
 
 type UntagCmd struct {
@@ -23,7 +25,7 @@ func (cmd *UntagCmd) Run(ctx *AppContext) error {
 	paths := make([]string, 0, len(cmd.Paths))
 
 	for _, p := range cmd.Paths {
-		realPath, err := resolvePath(p)
+		realPath, err := utils.ResolvePath(p)
 		if err != nil {
 			return err
 		}

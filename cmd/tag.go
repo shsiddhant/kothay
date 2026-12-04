@@ -12,6 +12,7 @@ import (
 	"os"
 
 	"github.com/shsiddhant/kothay/internal/db"
+	"github.com/shsiddhant/kothay/internal/utils"
 )
 
 type TagCmd struct {
@@ -24,7 +25,7 @@ func (cmd *TagCmd) Run(ctx *AppContext) error {
 	items := make([]db.ResourceInput, 0, len(cmd.Paths))
 
 	for _, p := range cmd.Paths {
-		realPath, err := resolvePath(p)
+		realPath, err := utils.ResolvePath(p)
 		if err != nil {
 			return err
 		}

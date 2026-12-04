@@ -9,6 +9,8 @@ package cmd
 import (
 	"context"
 	"fmt"
+
+	"github.com/shsiddhant/kothay/internal/utils"
 )
 
 type LsCmd struct {
@@ -19,7 +21,7 @@ func (cmd *LsCmd) Run(ctx *AppContext) error {
 	runCtx := context.Background()
 
 	if cmd.Path != "" {
-		realPath, err := resolvePath(cmd.Path)
+		realPath, err := utils.ResolvePath(cmd.Path)
 		if err != nil {
 			return err
 		}
