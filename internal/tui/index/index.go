@@ -26,16 +26,15 @@ const (
 )
 
 type indexModel struct {
-	store      common.Store
-	tags       scrolllist.Model
-	resources  scrolllist.Model
-	hoveredTag string
-	focus      focusPane
-	styles     common.Styles
-	keys       KeyMap
-	err        error
-	width      int
-	height     int
+	store     common.Store
+	tags      scrolllist.Model
+	resources scrolllist.Model
+	focus     focusPane
+	styles    common.Styles
+	keys      KeyMap
+	err       error
+	width     int
+	height    int
 }
 
 func New(store common.Store, styles common.Styles) indexModel {
@@ -132,7 +131,6 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case m.focus == focusTags && key.Matches(msg, m.keys.Clear):
 				if m.tags.HasSelected() {
 					m.tags.ClearSelection()
-					m.hoveredTag = ""
 					return m, m.syncHoveredTagResources()
 				}
 				return m, nil
@@ -201,12 +199,6 @@ func (m indexModel) isFiltering() bool {
 
 func (m *indexModel) toggleSelectedTags() tea.Cmd {
 	m.tags.ToggleSelected()
-
-	if !m.tags.HasSelected() {
-		m.hoveredTag = ""
-		return m.syncHoveredTagResources()
-	}
-
 	return findResourcesCmd(m.store, m.tags.TargetKeys())
 }
 
@@ -214,21 +206,7 @@ func (m *indexModel) syncHoveredTagResources() tea.Cmd {
 	if m.tags.HasSelected() {
 		return nil
 	}
-	hovered := m.tags.SelectedItem()
-	if hovered == nil {
-		if m.hoveredTag != "" {
-			m.hoveredTag = ""
-			m.resources.SetItems(nil)
-		}
-		return nil
-	}
-
-	tag := hovered.FilterValue()
-	if tag == m.hoveredTag {
-		return nil
-	}
-	m.hoveredTag = tag
-	return findResourcesCmd(m.store, []string{tag})
+	return findResourcesCmd(m.store, m.tags.TargetKeys())
 }
 
 func (m indexModel) setFocus(next focusPane) indexModel {
