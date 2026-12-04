@@ -7,6 +7,7 @@
 package browser
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"github.com/shsiddhant/kothay/internal/tui/common"
 	"github.com/shsiddhant/kothay/internal/tui/prompt"
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
+	"github.com/shsiddhant/kothay/internal/utils"
 )
 
 type browserItem struct {
@@ -67,7 +69,38 @@ func (m browserModel) Title() string      { return "Browser" }
 func (m browserModel) CanSwitchTab() bool { return true }
 
 func (m browserModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
-	return nil, fmt.Errorf("unknown command: %s", cmd.Name)
+	switch cmd.Name {
+	case "cd":
+		if len(cmd.Args) > 1 {
+			return nil, fmt.Errorf("only one argument allowed")
+		}
+		p := "~"
+		if len(cmd.Args) == 1 {
+			p = cmd.Args[0]
+		}
+		targetPath, err := utils.ResolveRelativePath(m.currentDir, p)
+		if err != nil {
+			return nil, err
+		}
+		info, err := os.Stat(targetPath)
+		if err != nil {
+			switch {
+			case errors.Is(err, os.ErrNotExist):
+				return nil, fmt.Errorf("no such directory: %s", targetPath)
+			case errors.Is(err, os.ErrPermission):
+				return nil, fmt.Errorf("permission denied: %s", targetPath)
+			default:
+				return nil, err
+			}
+		}
+		if !info.IsDir() {
+			return nil, fmt.Errorf("not a directory: %s", targetPath)
+		}
+		return loadItemsCmd(targetPath, true), nil
+
+	default:
+		return nil, fmt.Errorf("unknown command: %s", cmd.Name)
+	}
 }
 
 func (m browserModel) ShortHelp() []key.Binding {
