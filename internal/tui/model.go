@@ -12,6 +12,7 @@ import (
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
@@ -36,6 +37,9 @@ type model struct {
 	width     int
 	height    int
 	help      help.Model
+
+	commandMode  bool
+	commandInput textinput.Model
 }
 
 func NewModel(store common.Store) model {
@@ -47,6 +51,14 @@ func NewModel(store common.Store) model {
 	h := help.New()
 	fg := styles.Footer
 
+	ci := textinput.New()
+	ci.Prompt = ":"
+	ci.CharLimit = 256
+
+	ciStyles := ci.Styles()
+	ciStyles.Cursor.Blink = false
+	ci.SetStyles(ciStyles)
+
 	h.Styles = help.Styles{
 		ShortKey:       fg.Bold(true),
 		ShortDesc:      fg.Faint(true),
@@ -57,11 +69,12 @@ func NewModel(store common.Store) model {
 		Ellipsis:       fg.Faint(true),
 	}
 	return model{
-		tabs:   []Tab{index.New(store, styles), browser.New(styles)},
-		alerts: alerts,
-		keys:   keys,
-		styles: styles,
-		help:   h,
+		tabs:         []Tab{index.New(store, styles), browser.New(styles)},
+		alerts:       alerts,
+		keys:         keys,
+		styles:       styles,
+		help:         h,
+		commandInput: ci,
 	}
 }
 
@@ -70,7 +83,7 @@ func (m model) ShortHelp() []key.Binding {
 	if !active.CanSwitchTab() {
 		return active.ShortHelp()
 	}
-	return append(active.ShortHelp(), m.keys.CycleTab, m.keys.Quit)
+	return append(active.ShortHelp(), m.keys.CycleTab, m.keys.CommandMode, m.keys.Quit)
 }
 
 func (m model) FullHelp() [][]key.Binding {
@@ -78,7 +91,10 @@ func (m model) FullHelp() [][]key.Binding {
 	if !active.CanSwitchTab() {
 		return active.FullHelp()
 	}
-	return append(active.FullHelp(), []key.Binding{m.keys.CycleTab, m.keys.Quit})
+	return append(
+		active.FullHelp(),
+		[]key.Binding{m.keys.CycleTab, m.keys.CommandMode, m.keys.Quit},
+	)
 }
 
 func (m model) Init() tea.Cmd {
@@ -130,19 +146,59 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case tea.KeyMsg:
-		switch {
-		case key.Matches(msg, m.keys.Quit):
-			return m, tea.Quit
-		case key.Matches(msg, m.keys.CycleTab):
-			if m.tabs[m.activeTab].CanSwitchTab() {
-				m.activeTab = (m.activeTab + 1) % len(m.tabs)
+		if m.commandMode {
+			switch {
+			case key.Matches(msg, m.keys.ForceQuit):
+				return m, tea.Quit
+			case key.Matches(msg, m.keys.CancelCommand):
+				m.commandMode = false
+				m.commandInput.Blur()
+				m.commandInput.Reset()
 				return m, nil
+			case key.Matches(msg, m.keys.SubmitCommand):
+				cmdStr := m.commandInput.Value()
+				m.commandMode = false
+				m.commandInput.Blur()
+				m.commandInput.Reset()
+				if cmdStr != "" {
+					cmds = append(
+						cmds,
+						m.alerts.Show(
+							AlertInfo,
+							fmt.Sprintf("Command: %s", cmdStr),
+							2*time.Second,
+						),
+					)
+				}
+			default:
+				var inputCmd tea.Cmd
+				m.commandInput, inputCmd = m.commandInput.Update(msg)
+				return m, inputCmd
+			}
+		} else {
+			switch {
+			case key.Matches(msg, m.keys.Quit):
+				return m, tea.Quit
+			case key.Matches(msg, m.keys.CycleTab):
+				if m.canSwitchTab() {
+					m.activeTab = (m.activeTab + 1) % len(m.tabs)
+					return m, nil
+				}
+			case key.Matches(msg, m.keys.CommandMode):
+				m.commandMode = true
+				return m, m.commandInput.Focus()
+			default:
+				updated, tabCmd := m.tabs[m.activeTab].Update(msg)
+				m.tabs[m.activeTab] = updated.(Tab)
+				cmds = append(cmds, tabCmd)
 			}
 		}
-		updated, tabCmd := m.tabs[m.activeTab].Update(msg)
-		m.tabs[m.activeTab] = updated.(Tab)
-		cmds = append(cmds, tabCmd)
 	default:
+		if m.commandMode {
+			var inputCmd tea.Cmd
+			m.commandInput, inputCmd = m.commandInput.Update(msg)
+			cmds = append(cmds, inputCmd)
+		}
 		for i := range m.tabs {
 			updated, tabCmd := m.tabs[i].Update(msg)
 			m.tabs[i] = updated.(Tab)
@@ -190,5 +246,15 @@ func (m model) renderHeader() string {
 }
 
 func (m model) renderFooter() string {
-	return m.styles.Footer.Width(m.width).Render(m.help.View(m))
+	var content string
+	if m.commandMode {
+		content = m.commandInput.View()
+	} else {
+		content = m.help.View(m)
+	}
+	return m.styles.Footer.Width(m.width).Render(content)
+}
+
+func (m model) canSwitchTab() bool {
+	return !m.commandMode && m.tabs[m.activeTab].CanSwitchTab()
 }
