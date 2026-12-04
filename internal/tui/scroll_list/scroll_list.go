@@ -164,12 +164,30 @@ func (m Model) TargetKeys() []string {
 		keys := make([]string, 0, len(m.selected))
 		for k := range m.selected {
 			keys = append(keys, k)
-
 		}
 		return keys
 	}
 	if hovered := m.SelectedItem(); hovered != nil {
 		return []string{hovered.FilterValue()}
+	}
+	return nil
+}
+
+func (m Model) TargetItems() []Item {
+	if len(m.selected) > 0 {
+		items := make([]Item, 0, len(m.items))
+		for _, item := range m.items {
+			if item == nil {
+				continue
+			}
+			if _, ok := m.selected[item.FilterValue()]; ok {
+				items = append(items, item)
+			}
+		}
+		return items
+	}
+	if hovered := m.SelectedItem(); hovered != nil {
+		return []Item{hovered}
 	}
 	return nil
 }
