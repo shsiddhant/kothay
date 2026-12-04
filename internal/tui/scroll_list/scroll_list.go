@@ -63,6 +63,7 @@ type Model struct {
 	Help   help.Model
 
 	items    []Item
+	selected map[string]struct{}
 	delegate ItemDelegate
 	cursor   int
 
@@ -81,6 +82,7 @@ func New(items []Item, delegate ItemDelegate, width, height int) Model {
 		Help:   help.New(),
 
 		items:    items,
+		selected: make(map[string]struct{}),
 		delegate: delegate,
 
 		viewport: viewport.New(
@@ -126,6 +128,50 @@ func (m Model) SelectedItem() Item {
 		return nil
 	}
 	return m.items[m.cursor]
+}
+
+func (m *Model) ToggleSelected() {
+	item := m.SelectedItem()
+	if item == nil {
+		return
+	}
+	key := item.FilterValue()
+	if _, ok := m.selected[key]; ok {
+		delete(m.selected, key)
+	} else {
+		m.selected[key] = struct{}{}
+	}
+}
+
+func (m *Model) ClearSelection() {
+	clear(m.selected)
+}
+
+func (m *Model) IsSelected(item Item) bool {
+	if item == nil {
+		return false
+	}
+	_, ok := m.selected[item.FilterValue()]
+	return ok
+}
+
+func (m Model) HasSelected() bool {
+	return len(m.selected) > 0
+}
+
+func (m Model) TargetKeys() []string {
+	if len(m.selected) > 0 {
+		keys := make([]string, 0, len(m.selected))
+		for k := range m.selected {
+			keys = append(keys, k)
+
+		}
+		return keys
+	}
+	if hovered := m.SelectedItem(); hovered != nil {
+		return []string{hovered.FilterValue()}
+	}
+	return nil
 }
 
 func (m *Model) SetItems(items []Item) {

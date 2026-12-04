@@ -53,8 +53,7 @@ func New(styles common.Styles) browserModel {
 	keys := DefaultKeyMap()
 	currentDir, err := os.Getwd()
 
-	selected := make(map[string]struct{})
-	items := scrolllist.NewPaneList("", styles, true, selected)
+	items := scrolllist.NewPaneList("", styles, true)
 	return browserModel{
 		currentDir: currentDir,
 		items:      items,

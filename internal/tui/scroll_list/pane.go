@@ -32,26 +32,23 @@ func NewPaneList(
 	title string,
 	styles common.Styles,
 	focused bool,
-	selected map[string]struct{},
 ) Model {
-	l := New(nil, NewCompactItemDelegate(styles, focused, selected), 0, 0)
+	l := New(nil, NewCompactItemDelegate(styles, focused), 0, 0)
 	l.Title = title
 	l.TitleStyle = styles.ListTitle
 	return l
 }
 
 type compactItemDelegate struct {
-	styles   common.Styles
-	focused  bool
-	selected map[string]struct{}
+	styles  common.Styles
+	focused bool
 }
 
 func NewCompactItemDelegate(
 	styles common.Styles,
 	focused bool,
-	selected map[string]struct{},
 ) compactItemDelegate {
-	return compactItemDelegate{styles: styles, focused: focused, selected: selected}
+	return compactItemDelegate{styles: styles, focused: focused}
 }
 
 func (d compactItemDelegate) Height() int  { return 1 }
@@ -89,7 +86,7 @@ func (d compactItemDelegate) Render(
 	}
 
 	prefix := " "
-	if _, ok := d.selected[item.FilterValue()]; ok {
+	if m.IsSelected(item) {
 		prefix = "▌"
 	}
 

@@ -26,33 +26,30 @@ const (
 )
 
 type indexModel struct {
-	store        common.Store
-	tags         scrolllist.Model
-	resources    scrolllist.Model
-	selectedTags map[string]struct{}
-	hoveredTag   string
-	focus        focusPane
-	styles       common.Styles
-	keys         KeyMap
-	err          error
-	width        int
-	height       int
+	store      common.Store
+	tags       scrolllist.Model
+	resources  scrolllist.Model
+	hoveredTag string
+	focus      focusPane
+	styles     common.Styles
+	keys       KeyMap
+	err        error
+	width      int
+	height     int
 }
 
 func New(store common.Store, styles common.Styles) indexModel {
 	keys := DefaultKeyMap()
-	selectedTags := make(map[string]struct{})
-	tagsList := scrolllist.NewPaneList("Tags", styles, true, selectedTags)
-	resourcesList := scrolllist.NewPaneList("Resources", styles, false, nil)
+	tagsList := scrolllist.NewPaneList("Tags", styles, true)
+	resourcesList := scrolllist.NewPaneList("Resources", styles, false)
 
 	return indexModel{
-		store:        store,
-		tags:         tagsList,
-		resources:    resourcesList,
-		selectedTags: selectedTags,
-		focus:        focusTags,
-		styles:       styles,
-		keys:         keys,
+		store:     store,
+		tags:      tagsList,
+		resources: resourcesList,
+		focus:     focusTags,
+		styles:    styles,
+		keys:      keys,
 	}
 }
 
@@ -133,8 +130,8 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case m.focus == focusTags && key.Matches(msg, m.keys.Toggle):
 				return m, m.toggleSelectedTags()
 			case m.focus == focusTags && key.Matches(msg, m.keys.Clear):
-				if len(m.selectedTags) > 0 {
-					clear(m.selectedTags)
+				if m.tags.HasSelected() {
+					m.tags.ClearSelection()
 					m.hoveredTag = ""
 					return m, m.syncHoveredTagResources()
 				}
@@ -203,35 +200,22 @@ func (m indexModel) isFiltering() bool {
 }
 
 func (m *indexModel) toggleSelectedTags() tea.Cmd {
-	item, ok := m.tags.SelectedItem().(tagItem)
-	if !ok {
-		return nil
-	}
+	m.tags.ToggleSelected()
 
-	if _, ok := m.selectedTags[item.Tag]; ok {
-		delete(m.selectedTags, item.Tag)
-	} else {
-		m.selectedTags[item.Tag] = struct{}{}
-	}
-
-	if len(m.selectedTags) == 0 {
+	if !m.tags.HasSelected() {
 		m.hoveredTag = ""
 		return m.syncHoveredTagResources()
 	}
 
-	tags := make([]string, 0, len(m.selectedTags))
-	for tag := range m.selectedTags {
-		tags = append(tags, tag)
-	}
-	return findResourcesCmd(m.store, tags)
+	return findResourcesCmd(m.store, m.tags.TargetKeys())
 }
 
 func (m *indexModel) syncHoveredTagResources() tea.Cmd {
-	if len(m.selectedTags) > 0 {
+	if m.tags.HasSelected() {
 		return nil
 	}
-	item, ok := m.tags.SelectedItem().(tagItem)
-	if !ok {
+	hovered := m.tags.SelectedItem()
+	if hovered == nil {
 		if m.hoveredTag != "" {
 			m.hoveredTag = ""
 			m.resources.SetItems(nil)
@@ -239,11 +223,12 @@ func (m *indexModel) syncHoveredTagResources() tea.Cmd {
 		return nil
 	}
 
-	if item.Tag == m.hoveredTag {
+	tag := hovered.FilterValue()
+	if tag == m.hoveredTag {
 		return nil
 	}
-	m.hoveredTag = item.Tag
-	return findResourcesCmd(m.store, []string{item.Tag})
+	m.hoveredTag = tag
+	return findResourcesCmd(m.store, []string{tag})
 }
 
 func (m indexModel) setFocus(next focusPane) indexModel {
@@ -255,14 +240,12 @@ func (m indexModel) setFocus(next focusPane) indexModel {
 		scrolllist.NewCompactItemDelegate(
 			m.styles,
 			m.focus == focusTags,
-			m.selectedTags,
 		),
 	)
 	m.resources.SetDelegate(
 		scrolllist.NewCompactItemDelegate(
 			m.styles,
 			m.focus == focusResources,
-			m.selectedTags,
 		),
 	)
 	return m
