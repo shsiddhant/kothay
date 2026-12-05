@@ -29,6 +29,8 @@ type Styles struct {
 	Footer           lipgloss.Style
 	InfoStyle        lipgloss.Style
 	ErrStyle         lipgloss.Style
+
+	UnfocusedSelection lipgloss.Style
 }
 
 func DefaultStyles() Styles {
@@ -59,5 +61,7 @@ func DefaultStyles() Styles {
 
 		InfoStyle: infoStyle,
 		ErrStyle:  errStyle,
+
+		UnfocusedSelection: itemStyle.Foreground(ColorPrimary).Reverse(true),
 	}
 }

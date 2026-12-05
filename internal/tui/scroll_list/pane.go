@@ -81,8 +81,12 @@ func (d compactItemDelegate) Render(
 	if styleDir {
 		style = d.styles.StyledItem
 	}
-	if index == m.Index() && d.focused {
-		style = d.styles.SelectedItem
+	if index == m.Index() {
+		if d.focused {
+			style = d.styles.SelectedItem
+		} else if !m.HasSelected() {
+			style = d.styles.UnfocusedSelection
+		}
 	}
 
 	prefix := " "

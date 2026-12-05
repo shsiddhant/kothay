@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Interactive TUI (`kothay tui`) with tabbed navigation (`Index` and `Browser` tabs).
+- **Index tab:** Two-pane view with a multi-select 'Tags' pane and a 'Resources' pane with `xdg-open` integration.
+- **Browser tab:** Single-column, ranger-like file browser for navigating the filesystem and multi-selecting paths.
+- Command mode (`:`) with a custom command tokenizer and parser.
+- Global TUI commands (`:q`, `:quit`) and Browser tab `:tag` command for tagging current or selected path(s).
+- Top-right toast notifications for success and error feedback.
+- `find` command option `--null` (`-0`) for NUL-delimited output.
+
 ## [0.1.0] - 2026-11-25
 
 ### Added
