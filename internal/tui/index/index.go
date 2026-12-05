@@ -128,6 +128,7 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case resourcesLoadedMsg:
 		m.resources.SetItems(msg)
+		m.resources.ResetCursor()
 		m.resizeLists()
 		return m, nil
 
