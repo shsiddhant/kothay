@@ -38,6 +38,13 @@ type ItemDelegate interface {
 type KeyMap struct {
 	CursorUp   key.Binding
 	CursorDown key.Binding
+
+	PageUp       key.Binding
+	PageDown     key.Binding
+	HalfPageUp   key.Binding
+	HalfPageDown key.Binding
+	GotoTop      key.Binding
+	GotoBottom   key.Binding
 }
 
 func DefaultKeyMap() KeyMap {
@@ -49,6 +56,30 @@ func DefaultKeyMap() KeyMap {
 		CursorDown: key.NewBinding(
 			key.WithKeys("down", "j"),
 			key.WithHelp("↓/j", "down"),
+		),
+		PageUp: key.NewBinding(
+			key.WithKeys("pgup", "ctrl+b"),
+			key.WithHelp("pgup/ctrl+b", "page up"),
+		),
+		PageDown: key.NewBinding(
+			key.WithKeys("pgdown", "ctrl+f"),
+			key.WithHelp("pgdn/ctrl+f", "page down"),
+		),
+		HalfPageUp: key.NewBinding(
+			key.WithKeys("ctrl+u"),
+			key.WithHelp("ctrl+u", "½ page up"),
+		),
+		HalfPageDown: key.NewBinding(
+			key.WithKeys("ctrl+d"),
+			key.WithHelp("ctrl+d", "½ page down"),
+		),
+		GotoTop: key.NewBinding(
+			key.WithKeys("home", "g"),
+			key.WithHelp("g/home", "go to start"),
+		),
+		GotoBottom: key.NewBinding(
+			key.WithKeys("end", "G"),
+			key.WithHelp("G/end", "go to end"),
 		),
 	}
 }
@@ -99,6 +130,18 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			m.MoveUp(1)
 		case key.Matches(msg, m.KeyMap.CursorDown):
 			m.MoveDown(1)
+		case key.Matches(msg, m.KeyMap.PageUp):
+			m.MoveUp(m.viewport.Height())
+		case key.Matches(msg, m.KeyMap.PageDown):
+			m.MoveDown(m.viewport.Height())
+		case key.Matches(msg, m.KeyMap.HalfPageUp):
+			m.MoveUp(m.viewport.Height() / 2)
+		case key.Matches(msg, m.KeyMap.HalfPageDown):
+			m.MoveDown(m.viewport.Height() / 2)
+		case key.Matches(msg, m.KeyMap.GotoTop):
+			m.MoveUp(m.cursor)
+		case key.Matches(msg, m.KeyMap.GotoBottom):
+			m.MoveDown(len(m.items))
 		}
 	}
 	return m, nil
@@ -117,7 +160,15 @@ func (m Model) ShortHelp() []key.Binding {
 }
 
 func (m Model) FullHelp() [][]key.Binding {
-	return [][]key.Binding{{m.KeyMap.CursorUp, m.KeyMap.CursorDown}}
+	return [][]key.Binding{
+		{m.KeyMap.CursorUp, m.KeyMap.CursorDown, m.KeyMap.GotoTop, m.KeyMap.GotoBottom},
+		{
+			m.KeyMap.PageUp,
+			m.KeyMap.PageDown,
+			m.KeyMap.HalfPageUp,
+			m.KeyMap.HalfPageDown,
+		},
+	}
 }
 
 func (m Model) SelectedItem() Item {
