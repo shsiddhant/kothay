@@ -86,7 +86,13 @@ func (m model) ShortHelp() []key.Binding {
 	if !active.CanSwitchTab() {
 		return active.ShortHelp()
 	}
-	return append(active.ShortHelp(), m.keys.CycleTab, m.keys.CommandMode, m.keys.Quit)
+	return append(
+		active.ShortHelp(),
+		m.keys.CycleTab,
+		m.keys.CommandMode,
+		m.keys.Help,
+		m.keys.Quit,
+	)
 }
 
 func (m model) FullHelp() [][]key.Binding {
@@ -96,7 +102,7 @@ func (m model) FullHelp() [][]key.Binding {
 	}
 	return append(
 		active.FullHelp(),
-		[]key.Binding{m.keys.CycleTab, m.keys.CommandMode, m.keys.Quit},
+		[]key.Binding{m.keys.CycleTab, m.keys.CommandMode, m.keys.Help, m.keys.Quit},
 	)
 }
 
@@ -182,12 +188,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.commandMode = false
 				m.commandInput.Blur()
 				m.commandInput.Reset()
+				m.resizeTabs()
 				return m, nil
 			case key.Matches(msg, m.keys.SubmitCommand):
 				cmdStr := m.commandInput.Value()
 				m.commandMode = false
 				m.commandInput.Blur()
 				m.commandInput.Reset()
+				m.resizeTabs()
 				if cmd := m.executeCommand(cmdStr); cmd != nil {
 					cmds = append(cmds, cmd)
 				}
@@ -208,7 +216,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			case key.Matches(msg, m.keys.CommandMode):
 				m.commandMode = true
+				m.resizeTabs()
 				return m, m.commandInput.Focus()
+			case key.Matches(msg, m.keys.Help):
+				m.help.ShowAll = !m.help.ShowAll
+				if m.help.ShowAll {
+					m.keys.Help.SetHelp("?", "less")
+				} else {
+					m.keys.Help.SetHelp("?", "more")
+				}
+				m.resizeTabs()
+				return m, nil
 			default:
 				updated, tabCmd := m.tabs[m.activeTab].Update(msg)
 				m.tabs[m.activeTab] = updated.(Tab)
@@ -298,5 +316,24 @@ func (m *model) executeCommand(rawCmd string) tea.Cmd {
 			return m.alerts.Show(AlertError, err.Error(), 3*time.Second)
 		}
 		return tabCmd
+	}
+}
+
+func (m *model) resizeTabs() {
+	if m.width == 0 || m.height == 0 {
+		return
+	}
+
+	headerH := lipgloss.Height(m.renderHeader())
+	footerH := lipgloss.Height(m.renderFooter())
+
+	childMsg := tea.WindowSizeMsg{
+		Width:  m.width,
+		Height: m.height - headerH - footerH,
+	}
+
+	for i := range m.tabs {
+		updated, _ := m.tabs[i].Update(childMsg)
+		m.tabs[i] = updated.(Tab)
 	}
 }

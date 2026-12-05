@@ -15,6 +15,7 @@ type globalKeyMap struct {
 	CommandMode   key.Binding
 	CancelCommand key.Binding
 	SubmitCommand key.Binding
+	Help          key.Binding
 }
 
 func defaultGlobalKeyMap() globalKeyMap {
@@ -24,8 +25,8 @@ func defaultGlobalKeyMap() globalKeyMap {
 			key.WithHelp("tab", "next tab"),
 		),
 		Quit: key.NewBinding(
-			key.WithKeys("ctrl+c", "q"),
-			key.WithHelp("ctrl+c/q", "quit"),
+			key.WithKeys("q"),
+			key.WithHelp("q", "quit"),
 		),
 		ForceQuit: key.NewBinding(
 			key.WithKeys("ctrl+c"),
@@ -42,5 +43,6 @@ func defaultGlobalKeyMap() globalKeyMap {
 			key.WithKeys("enter"),
 			key.WithHelp("enter", "run"),
 		),
+		Help: key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "more")),
 	}
 }
