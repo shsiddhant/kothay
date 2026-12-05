@@ -74,9 +74,7 @@ func (m indexModel) ShortHelp() []key.Binding {
 		return active.ShortHelp()
 	}
 	if m.focus == focusTags {
-		return append(
-			[]key.Binding{m.keys.Left, m.keys.Right, m.keys.Toggle, m.keys.Clear},
-			active.ShortHelp()...)
+		return append(m.tagFocusBindings(), active.ShortHelp()...)
 	}
 	return append(
 		[]key.Binding{m.keys.Left, m.keys.Right, m.keys.Open},
@@ -89,13 +87,25 @@ func (m indexModel) FullHelp() [][]key.Binding {
 		return active.FullHelp()
 	}
 	if m.focus == focusTags {
-		return append(
-			[][]key.Binding{{m.keys.Left, m.keys.Right, m.keys.Toggle, m.keys.Clear}},
-			active.FullHelp()...)
+		return append([][]key.Binding{m.tagFocusBindings()}, active.FullHelp()...)
 	}
 	return append(
 		[][]key.Binding{{m.keys.Left, m.keys.Right}, {m.keys.Open}},
 		active.FullHelp()...)
+}
+
+func (m indexModel) tagSelectionBindings() []key.Binding {
+	keys := []key.Binding{m.keys.Toggle}
+	if m.tags.HasSelected() {
+		keys = append(keys, m.keys.Clear)
+	}
+	return keys
+}
+
+func (m indexModel) tagFocusBindings() []key.Binding {
+	return append(
+		[]key.Binding{m.keys.Left, m.keys.Right},
+		m.tagSelectionBindings()...)
 }
 
 func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

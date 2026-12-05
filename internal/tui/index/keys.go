@@ -6,13 +6,16 @@
 
 package index
 
-import "charm.land/bubbles/v2/key"
+import (
+	"charm.land/bubbles/v2/key"
+
+	"github.com/shsiddhant/kothay/internal/tui/common"
+)
 
 type KeyMap struct {
-	Left   key.Binding
-	Right  key.Binding
-	Toggle key.Binding
-	Clear  key.Binding
+	Left  key.Binding
+	Right key.Binding
+	common.SelectionKeyMap
 
 	Open key.Binding
 }
@@ -24,14 +27,10 @@ func DefaultKeyMap() KeyMap {
 			key.WithKeys("right", "l"),
 			key.WithHelp("→/l", "right"),
 		),
-		Toggle: key.NewBinding(
-			key.WithKeys("space"),
-			key.WithHelp("space", "toggle tag selection"),
+		SelectionKeyMap: common.DefaultSelectionKeyMap(),
+		Open: key.NewBinding(
+			key.WithKeys("o"),
+			key.WithHelp("o", "open path"),
 		),
-		Clear: key.NewBinding(
-			key.WithKeys("c"),
-			key.WithHelp("c", "clear tags selection"),
-		),
-		Open: key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open path")),
 	}
 }

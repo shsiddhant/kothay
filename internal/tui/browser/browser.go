@@ -115,12 +115,7 @@ func (m browserModel) ShortHelp() []key.Binding {
 	if l.SettingFilter() {
 		return l.ShortHelp()
 	}
-	if selected, ok := l.SelectedItem().(browserItem); ok && !selected.isDir {
-		return append([]key.Binding{m.keys.Toggle, m.keys.Clear}, l.ShortHelp()...)
-	}
-	return append(
-		[]key.Binding{m.keys.Left, m.keys.Right, m.keys.Clear, m.keys.Toggle},
-		l.ShortHelp()...)
+	return append(m.helpRowBindings(l), l.ShortHelp()...)
 }
 
 func (m browserModel) FullHelp() [][]key.Binding {
@@ -128,12 +123,23 @@ func (m browserModel) FullHelp() [][]key.Binding {
 	if l.SettingFilter() {
 		return l.FullHelp()
 	}
-	if selected, ok := l.SelectedItem().(browserItem); ok && !selected.isDir {
-		return append([][]key.Binding{{m.keys.Clear, m.keys.Toggle}}, l.FullHelp()...)
+	return append([][]key.Binding{m.helpRowBindings(l)}, l.FullHelp()...)
+}
+
+func (m browserModel) selectionBindings() []key.Binding {
+	keys := []key.Binding{m.keys.Toggle}
+	if m.items.HasSelected() {
+		keys = append(keys, m.keys.Clear)
 	}
-	return append(
-		[][]key.Binding{{m.keys.Left, m.keys.Right, m.keys.Toggle, m.keys.Clear}},
-		l.FullHelp()...)
+	return keys
+}
+
+func (m browserModel) helpRowBindings(l scrolllist.Model) []key.Binding {
+	navKeys := []key.Binding{m.keys.Left}
+	if selected, ok := l.SelectedItem().(browserItem); ok && selected.isDir {
+		navKeys = append(navKeys, m.keys.Right)
+	}
+	return append(navKeys, m.selectionBindings()...)
 }
 
 func (m browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
