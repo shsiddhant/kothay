@@ -85,12 +85,9 @@ func New(items []Item, delegate ItemDelegate, width, height int) Model {
 		selected: make(map[string]struct{}),
 		delegate: delegate,
 
-		viewport: viewport.New(
-			viewport.WithWidth(width),
-			viewport.WithHeight(height),
-		),
+		viewport: viewport.New(),
 	}
-	m.UpdateViewport()
+	m.SetSize(width, height)
 	return m
 }
 
