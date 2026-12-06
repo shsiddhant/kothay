@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-12-06
 
 ### Added
 
@@ -8,7 +8,8 @@
 - **Index tab:** Two-pane view with a multi-select 'Tags' pane and a 'Resources' pane with `xdg-open` integration.
 - **Browser tab:** Single-column, ranger-like file browser for navigating the filesystem and multi-selecting paths.
 - Command mode (`:`) with a custom command tokenizer and parser.
-- Global TUI commands (`:q`, `:quit`) and Browser tab `:tag` command for tagging current or selected path(s).
+- Global TUI commands (`:q`, `:quit`) to quit.
+- Browser tab commands `:cd` and `:tag` for changing directories and tagging current or selected path(s) respectively.
 - Top-right toast notifications for success and error feedback.
 - `find` command option `--null` (`-0`) for NUL-delimited output.
 

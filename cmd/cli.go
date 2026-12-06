@@ -84,7 +84,7 @@ func Execute(v VersionInfo) {
 	ctx := kong.Parse(
 		&cli,
 		kong.Name("kothay"),
-		kong.Description("A CLI for organising files and folders with tags."),
+		kong.Description("A CLI+TUI tool for organising files and folders with tags."),
 		kong.UsageOnError(),
 		kong.Vars{"version": v.Short()},
 	)

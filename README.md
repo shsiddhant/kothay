@@ -1,6 +1,6 @@
 # Kothay
 
-A CLI for organising files and folders with tags.
+A CLI+TUI tool for organising files and folders with tags.
 
 **Kothay** (pronounced _ko-thai_) takes its name from the Bengali word **কোথায়**, meaning _where?_
 
@@ -11,10 +11,10 @@ The binary can be placed somewhere on your `PATH`.
 
 ## Usage
 
-```shell
+```
 Usage: kothay <command> [flags]
 
-A CLI for organising files and folders with tags.
+A CLI+TUI tool for organising files and folders with tags.
 
 Flags:
   -h, --help         Show context-sensitive help.
@@ -35,22 +35,44 @@ Commands:
   ls [<path>] [flags]
     List tags for a file/directory, or all tags.
 
+  tui [flags]
+    Launch interactive TUI.
+
   version [flags]
     Show detailed version information
 
 Run "kothay <command> --help" for more information on a command.
 ```
 
-### Tag files and directories
+### TUI
+
+The TUI can be opened using the `tui` subcommand.
+
+```shell
+kothay tui
+```
+
+|                     Index                     |                     Browser                     |
+| :-------------------------------------------: | :---------------------------------------------: |
+| <img src="screenshots/index.png" width="300"> | <img src="screenshots/browser.png" width="300"> |
+
+It has two tabs (`Tab` to switch), vim-like navigation, and a command mode (`:`):
+
+- **Index:** Browse tags with multi-select filtering and open matching files or directories (`o`).
+- **Browser:** Navigate filesystem with `:cd`, multi-select paths, and attach tags with `:tag`.
+
+### CLI
+
+#### Tag files and directories
 
 Attach one or more tags using `-t` / `--tags` (repeatable or comma-separated). Hierarchical tags separated by `/` are supported:
 
 ```shell
-kothay tag -t Lang/Go -t Code ./my-project
-kothay tag -t docs,reference README.md
+kothay tag -t Lang/Go -t Code ./mone-pore ./kothay
+kothay tag -t Docs,Format/markdown README.md
 ```
 
-### Find tagged resources
+#### Find tagged resources
 
 Search by full tag or tag segment, or omit arguments to list all tagged items:
 
@@ -66,25 +88,23 @@ kothay find --dirs Lang/Go
 kothay find
 ```
 
-### List tags
+#### List tags
 
 List tags attached to a specific path, or list all known tags:
 
 ```shell
-# List tags on a specific file or directory
-kothay ls ./my-project
-
-# List all tags in the database
-kothay ls
+kothay ls Projects/phire/
+Code
+Theme/memory
 ```
 
-### Remove tags
+#### Remove tags
 
 Remove specific tags or clear all tags from given paths:
 
 ```shell
-kothay untag -t Code ./my-project
-kothay untag --all ./my-project
+kothay untag -t Lang/Go Projects/memory.fm
+kothay untag --all Non-Git/fetch-github-repos
 ```
 
 ## License
