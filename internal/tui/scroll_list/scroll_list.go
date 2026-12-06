@@ -26,6 +26,7 @@ import (
 type Item interface {
 	FilterValue() string
 	Title() string
+	Key() string // Key is for identifying items in navigating
 }
 
 type ItemDelegate interface {
@@ -191,6 +192,16 @@ func (m *Model) ToggleSelected() {
 	}
 }
 
+func (m *Model) GoToItem(key string) bool {
+	for i, item := range m.items {
+		if item.Key() == key {
+			m.MoveTo(i)
+			return true
+		}
+	}
+	return false
+}
+
 func (m *Model) ClearSelection() {
 	clear(m.selected)
 }
@@ -289,6 +300,16 @@ func (m *Model) UpdateViewport() {
 	m.viewport.SetContent(
 		lipgloss.JoinVertical(lipgloss.Left, renderedRows...),
 	)
+}
+
+func (m *Model) MoveTo(index int) {
+	delta := index - m.cursor
+
+	if delta > 0 {
+		m.MoveDown(delta)
+	} else if delta < 0 {
+		m.MoveUp(-delta)
+	}
 }
 
 // MoveUp moves the selection up by any number of rows.

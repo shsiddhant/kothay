@@ -18,6 +18,7 @@ type tagItem struct {
 
 func (t tagItem) FilterValue() string { return t.Tag }
 func (t tagItem) Title() string       { return fmt.Sprintf("%s (%d)", t.Tag, t.Count) }
+func (t tagItem) Key() string         { return t.Tag }
 
 type resourceItem struct {
 	db.Resource
@@ -26,3 +27,4 @@ type resourceItem struct {
 func (r resourceItem) FilterValue() string { return r.Path }
 func (r resourceItem) Title() string       { return r.Path }
 func (r resourceItem) Dir() bool           { return r.IsDir }
+func (r resourceItem) Key() string         { return r.Path }

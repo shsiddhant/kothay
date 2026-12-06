@@ -22,13 +22,16 @@ import (
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
 )
 
-type errMsg error
+type errMsg struct {
+	reqID int
+	err   error
+}
 
-func loadItemsCmd(path string, resetCursor bool) tea.Cmd {
+func loadItemsCmd(reqID int, path, selectKey string) tea.Cmd {
 	return func() tea.Msg {
 		entries, err := os.ReadDir(path)
 		if err != nil {
-			return errMsg(err)
+			return errMsg{reqID: reqID, err: err}
 		}
 		items := make([]scrolllist.Item, 0, len(entries))
 
@@ -68,11 +71,16 @@ func loadItemsCmd(path string, resetCursor bool) tea.Cmd {
 			return cmp.Compare(itemA.name, itemB.name)
 		})
 
-		return dirLoadedMsg{path: path, items: items, resetCursor: resetCursor}
+		return dirLoadedMsg{
+			reqID:     reqID,
+			path:      path,
+			items:     items,
+			selectKey: selectKey,
+		}
 	}
 }
 
-func (m browserModel) tagItemsCmd(tags []string) tea.Cmd {
+func (m *browserModel) tagItemsCmd(tags []string) tea.Cmd {
 	targets := m.items.TargetItems()
 	if len(targets) == 0 {
 		return nil
@@ -113,4 +121,9 @@ func (m browserModel) tagItemsCmd(tags []string) tea.Cmd {
 		)
 		return common.TagsUpdatedMsg{Summary: summary}
 	}
+}
+
+func (m *browserModel) startLoad(path, selectKey string) tea.Cmd {
+	m.loadSeq++
+	return loadItemsCmd(m.loadSeq, path, selectKey)
 }

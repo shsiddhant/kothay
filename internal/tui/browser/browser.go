@@ -15,6 +15,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/shsiddhant/kothay/internal/tui/alerts"
 	"github.com/shsiddhant/kothay/internal/tui/common"
 	"github.com/shsiddhant/kothay/internal/tui/prompt"
 	scrolllist "github.com/shsiddhant/kothay/internal/tui/scroll_list"
@@ -32,11 +33,13 @@ func (b browserItem) FilterValue() string { return b.path }
 func (b browserItem) Title() string       { return b.name }
 func (b browserItem) Dir() bool           { return b.isDir }
 func (b browserItem) StyleDir() bool      { return b.isDir }
+func (b browserItem) Key() string         { return b.name }
 
 type dirLoadedMsg struct {
-	path        string
-	items       []scrolllist.Item
-	resetCursor bool
+	reqID     int
+	path      string
+	items     []scrolllist.Item
+	selectKey string
 }
 
 type browserModel struct {
@@ -48,14 +51,16 @@ type browserModel struct {
 	err        error
 	width      int
 	height     int
+
+	loadSeq int
 }
 
-func New(store common.Store, styles common.Styles) browserModel {
+func New(store common.Store, styles common.Styles) *browserModel {
 	keys := DefaultKeyMap()
 	currentDir, err := os.Getwd()
 
 	items := scrolllist.NewPaneList("", styles, true)
-	return browserModel{
+	return &browserModel{
 		store:      store,
 		currentDir: currentDir,
 		items:      items,
@@ -65,11 +70,11 @@ func New(store common.Store, styles common.Styles) browserModel {
 	}
 }
 
-func (m browserModel) Init() tea.Cmd      { return loadItemsCmd(m.currentDir, false) }
-func (m browserModel) Title() string      { return "Browser" }
-func (m browserModel) CanSwitchTab() bool { return true }
+func (m *browserModel) Init() tea.Cmd      { return m.startLoad(m.currentDir, "") }
+func (m *browserModel) Title() string      { return "Browser" }
+func (m *browserModel) CanSwitchTab() bool { return true }
 
-func (m browserModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
+func (m *browserModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
 	switch cmd.Name {
 	case "cd":
 		if len(cmd.Args) > 1 {
@@ -97,7 +102,7 @@ func (m browserModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
 		if !info.IsDir() {
 			return nil, fmt.Errorf("not a directory: %s", targetPath)
 		}
-		return loadItemsCmd(targetPath, true), nil
+		return m.startLoad(targetPath, ""), nil
 
 	case "tag":
 		if len(cmd.Args) == 0 {
@@ -110,7 +115,7 @@ func (m browserModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
 	}
 }
 
-func (m browserModel) ShortHelp() []key.Binding {
+func (m *browserModel) ShortHelp() []key.Binding {
 	l := m.items
 	if l.SettingFilter() {
 		return l.ShortHelp()
@@ -118,7 +123,7 @@ func (m browserModel) ShortHelp() []key.Binding {
 	return append(m.helpRowBindings(l), l.ShortHelp()...)
 }
 
-func (m browserModel) FullHelp() [][]key.Binding {
+func (m *browserModel) FullHelp() [][]key.Binding {
 	l := m.items
 	if l.SettingFilter() {
 		return l.FullHelp()
@@ -126,7 +131,7 @@ func (m browserModel) FullHelp() [][]key.Binding {
 	return append([][]key.Binding{m.helpRowBindings(l)}, l.FullHelp()...)
 }
 
-func (m browserModel) selectionBindings() []key.Binding {
+func (m *browserModel) selectionBindings() []key.Binding {
 	keys := []key.Binding{m.keys.Toggle}
 	if m.items.HasSelected() {
 		keys = append(keys, m.keys.Clear)
@@ -134,7 +139,7 @@ func (m browserModel) selectionBindings() []key.Binding {
 	return keys
 }
 
-func (m browserModel) helpRowBindings(l scrolllist.Model) []key.Binding {
+func (m *browserModel) helpRowBindings(l scrolllist.Model) []key.Binding {
 	navKeys := []key.Binding{m.keys.Left}
 	if selected, ok := l.SelectedItem().(browserItem); ok && selected.isDir {
 		navKeys = append(navKeys, m.keys.Right)
@@ -142,7 +147,7 @@ func (m browserModel) helpRowBindings(l scrolllist.Model) []key.Binding {
 	return append(navKeys, m.selectionBindings()...)
 }
 
-func (m browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
@@ -151,11 +156,14 @@ func (m browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case dirLoadedMsg:
+		if msg.reqID != m.loadSeq {
+			return m, nil
+		}
 		m.currentDir = msg.path
 		m.items.SetItems(msg.items)
 		m.items.Title = msg.path
 		m.err = nil
-		if msg.resetCursor {
+		if msg.selectKey == "" || !m.items.GoToItem(msg.selectKey) {
 			m.items.ResetCursor()
 		}
 		m.resizeItems()
@@ -169,8 +177,13 @@ func (m browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case errMsg:
-		m.err = msg
-		return m, nil
+		if msg.reqID != m.loadSeq {
+			return m, nil
+		}
+		return m, alerts.Notify(
+			alerts.AlertError,
+			fmt.Sprintf("Failed to open: %v", msg.err),
+		)
 
 	case tea.KeyMsg:
 		if !m.items.SettingFilter() {
@@ -178,14 +191,14 @@ func (m browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case key.Matches(msg, m.keys.Right):
 				if selected, ok := m.items.SelectedItem().(browserItem); ok &&
 					selected.isDir {
-					return m, loadItemsCmd(selected.path, true)
+					return m, m.startLoad(selected.path, "")
 				}
 				return m, nil
 
 			case key.Matches(msg, m.keys.Left):
 				parent := filepath.Dir(m.currentDir)
 				if parent != m.currentDir {
-					return m, loadItemsCmd(parent, true)
+					return m, m.startLoad(parent, filepath.Base(m.currentDir))
 				}
 				return m, nil
 			case key.Matches(msg, m.keys.Toggle):
@@ -207,7 +220,7 @@ func (m browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m browserModel) View() tea.View {
+func (m *browserModel) View() tea.View {
 	if m.width == 0 {
 		return tea.NewView("")
 	}
