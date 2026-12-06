@@ -4,7 +4,7 @@
    SPDX-License-Identifier: GPL-3.0-or-later
 */
 
-package tui
+package alerts
 
 import (
 	"time"

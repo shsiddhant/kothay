@@ -17,6 +17,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/shsiddhant/kothay/internal/tui/alerts"
 	"github.com/shsiddhant/kothay/internal/tui/browser"
 	"github.com/shsiddhant/kothay/internal/tui/common"
 	"github.com/shsiddhant/kothay/internal/tui/index"
@@ -34,7 +35,7 @@ type Tab interface {
 type model struct {
 	activeTab int
 	tabs      []Tab
-	alerts    AlertManager
+	alerts    alerts.AlertManager
 	keys      globalKeyMap
 	styles    common.Styles
 	width     int
@@ -49,7 +50,7 @@ func NewModel(store common.Store) model {
 	styles := common.DefaultStyles()
 	keys := defaultGlobalKeyMap()
 
-	alerts := NewAlertManager(styles.InfoStyle, styles.ErrStyle)
+	am := alerts.NewAlertManager(styles.InfoStyle, styles.ErrStyle)
 
 	h := help.New()
 	fg := styles.Footer
@@ -73,7 +74,7 @@ func NewModel(store common.Store) model {
 	}
 	return model{
 		tabs:         []Tab{index.New(store, styles), browser.New(store, styles)},
-		alerts:       alerts,
+		alerts:       am,
 		keys:         keys,
 		styles:       styles,
 		help:         h,
@@ -122,7 +123,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(
 				cmds,
 				m.alerts.Show(
-					AlertError,
+					alerts.AlertError,
 					fmt.Sprintf("Failed to open %s: %v", msg.Name, msg.Err),
 					3*time.Second,
 				),
@@ -131,7 +132,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(
 				cmds,
 				m.alerts.Show(
-					AlertInfo,
+					alerts.AlertInfo,
 					fmt.Sprintf("Opening %s ...", msg.Name),
 					2*time.Second,
 				),
@@ -142,7 +143,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(
 				cmds,
 				m.alerts.Show(
-					AlertError,
+					alerts.AlertError,
 					fmt.Sprintf("Failed to tag resources: %v", msg.Err),
 					3*time.Second,
 				),
@@ -151,7 +152,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(
 				cmds,
 				m.alerts.Show(
-					AlertInfo,
+					alerts.AlertInfo,
 					msg.Summary,
 					2*time.Second,
 				),
@@ -305,7 +306,7 @@ func (m *model) executeCommand(rawCmd string) tea.Cmd {
 		if errors.Is(err, prompt.ErrEmptyCommand) {
 			return nil
 		}
-		return m.alerts.Show(AlertError, err.Error(), 3*time.Second)
+		return m.alerts.Show(alerts.AlertError, err.Error(), 3*time.Second)
 	}
 	switch promptCmd.Name {
 	case "q", "quit":
@@ -313,7 +314,7 @@ func (m *model) executeCommand(rawCmd string) tea.Cmd {
 	default:
 		tabCmd, err := m.tabs[m.activeTab].HandleCommand(promptCmd)
 		if err != nil {
-			return m.alerts.Show(AlertError, err.Error(), 3*time.Second)
+			return m.alerts.Show(alerts.AlertError, err.Error(), 3*time.Second)
 		}
 		return tabCmd
 	}
