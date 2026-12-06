@@ -12,14 +12,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
-)
 
-type OpenResourceMsg struct {
-	Name string
-	Err  error
-}
+	"github.com/shsiddhant/kothay/internal/tui/alerts"
+)
 
 func OpenWithXDG(path string, isDir bool) tea.Cmd {
 	return func() tea.Msg {
@@ -29,16 +27,29 @@ func OpenWithXDG(path string, isDir bool) tea.Cmd {
 			if isDir {
 				kind = "directory"
 			}
-			return OpenResourceMsg{
-				Name: name,
-				Err:  fmt.Errorf("%s does not exist", kind),
+			return alerts.NotifyMsg{
+				Kind: alerts.AlertError,
+				Text: fmt.Sprintf(
+					"Failed to open %s: %s does not exist",
+					name,
+					kind,
+				),
+				Duration: 3 * time.Second,
 			}
 		}
 		cmd := exec.Command("xdg-open", path)
 
 		if err := cmd.Run(); err != nil {
-			return OpenResourceMsg{Name: name, Err: err}
+			return alerts.NotifyMsg{
+				Kind:     alerts.AlertError,
+				Text:     fmt.Sprintf("Failed to open %s: %v", name, err),
+				Duration: 3 * time.Second,
+			}
 		}
-		return OpenResourceMsg{Name: name, Err: nil}
+		return alerts.NotifyMsg{
+			Kind:     alerts.AlertInfo,
+			Text:     fmt.Sprintf("Opening %s ...", name),
+			Duration: 2 * time.Second,
+		}
 	}
 }

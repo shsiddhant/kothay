@@ -118,26 +118,6 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 	switch msg := msg.(type) {
-	case common.OpenResourceMsg:
-		if msg.Err != nil {
-			cmds = append(
-				cmds,
-				m.alerts.Show(
-					alerts.AlertError,
-					fmt.Sprintf("Failed to open %s: %v", msg.Name, msg.Err),
-					3*time.Second,
-				),
-			)
-		} else {
-			cmds = append(
-				cmds,
-				m.alerts.Show(
-					alerts.AlertInfo,
-					fmt.Sprintf("Opening %s ...", msg.Name),
-					2*time.Second,
-				),
-			)
-		}
 	case common.TagsUpdatedMsg:
 		if msg.Err != nil {
 			cmds = append(
