@@ -159,6 +159,10 @@ func (m *browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.reqID != m.loadSeq {
 			return m, nil
 		}
+		dirChanged := m.currentDir != msg.path
+		if dirChanged {
+			m.items.ClearSelection()
+		}
 		m.currentDir = msg.path
 		m.items.SetItems(msg.items)
 		m.items.Title = msg.path
