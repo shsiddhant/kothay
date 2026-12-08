@@ -115,6 +115,8 @@ func (m *browserModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
 	}
 }
 
+func (m *browserModel) Status() string { return "" }
+
 func (m *browserModel) ShortHelp() []key.Binding {
 	l := m.items
 	if l.SettingFilter() {

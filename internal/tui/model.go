@@ -9,6 +9,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/help"
@@ -30,6 +31,7 @@ type Tab interface {
 	Title() string
 	CanSwitchTab() bool
 	HandleCommand(cmd prompt.Command) (tea.Cmd, error)
+	Status() string
 }
 
 type model struct {
@@ -149,9 +151,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		headerH := lipgloss.Height(m.renderHeader())
 		footerH := lipgloss.Height(m.renderFooter())
+		statusH := lipgloss.Height(m.renderStatusLine())
 		childMsg := tea.WindowSizeMsg{
 			Width:  msg.Width,
-			Height: msg.Height - headerH - footerH,
+			Height: max(1, msg.Height-headerH-footerH-statusH),
 		}
 
 		for i := range m.tabs {
@@ -242,6 +245,7 @@ func (m model) View() tea.View {
 		lipgloss.Left,
 		m.renderHeader(),
 		m.tabs[m.activeTab].View().Content,
+		m.renderStatusLine(),
 		m.renderFooter(),
 	)
 	content = m.alerts.Overlay(content, m.width, m.height)
@@ -276,6 +280,36 @@ func (m model) renderFooter() string {
 	return m.styles.Footer.Width(m.width).Render(content)
 }
 
+func (m model) renderStatusLine() string {
+	innerW := m.width - m.styles.Footer.GetHorizontalFrameSize()
+	var mode string
+	if m.commandMode {
+		mode = "COMMAND"
+	} else {
+		mode = "NORMAL"
+	}
+	left := m.styles.ActiveTabStyle.Render(mode)
+	right := m.tabs[m.activeTab].Status()
+
+	gap := innerW - lipgloss.Width(left) - lipgloss.Width(right)
+	if gap < 1 {
+		maxRight := innerW - lipgloss.Width(left) - 1
+		if maxRight > 0 {
+			right = lipgloss.NewStyle().MaxWidth(maxRight).Render(right)
+		} else {
+			right = ""
+		}
+		gap = max(0, innerW-lipgloss.Width(left)-lipgloss.Width(right))
+	}
+	content := lipgloss.JoinHorizontal(
+		lipgloss.Top,
+		left,
+		strings.Repeat(" ", gap),
+		right,
+	)
+	return m.styles.Footer.Width(m.width).Render(content)
+}
+
 func (m model) canSwitchTab() bool {
 	return !m.commandMode && m.tabs[m.activeTab].CanSwitchTab()
 }
@@ -307,10 +341,11 @@ func (m *model) resizeTabs() {
 
 	headerH := lipgloss.Height(m.renderHeader())
 	footerH := lipgloss.Height(m.renderFooter())
+	statusH := lipgloss.Height(m.renderStatusLine())
 
 	childMsg := tea.WindowSizeMsg{
 		Width:  m.width,
-		Height: m.height - headerH - footerH,
+		Height: max(1, m.height-headerH-footerH-statusH),
 	}
 
 	for i := range m.tabs {

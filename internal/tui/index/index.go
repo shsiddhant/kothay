@@ -68,6 +68,8 @@ func (m indexModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
 	return nil, fmt.Errorf("unknown command: %s", cmd.Name)
 }
 
+func (m indexModel) Status() string { return "" }
+
 func (m indexModel) ShortHelp() []key.Binding {
 	active := m.focusedList()
 	if active.SettingFilter() {
