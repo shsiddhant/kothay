@@ -257,6 +257,21 @@ func (m Model) TargetItems() []Item {
 func (m *Model) SetItems(items []Item) {
 	m.items = items
 
+	// Remove invalid/stale keys from selection.
+	if len(m.selected) > 0 {
+		validKeys := make(map[string]struct{}, len(items))
+		for _, item := range items {
+			if item != nil {
+				validKeys[item.Key()] = struct{}{}
+			}
+		}
+		for k := range m.selected {
+			if _, ok := validKeys[k]; !ok {
+				delete(m.selected, k)
+			}
+		}
+	}
+
 	if len(m.items) == 0 {
 		m.cursor = 0
 	} else if m.cursor > len(m.items)-1 {
