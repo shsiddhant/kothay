@@ -26,7 +26,10 @@ import (
 type Item interface {
 	FilterValue() string
 	Title() string
-	Key() string // Key is for identifying items in navigating
+	// Key is the unique identifier used for selection and navigation in the list.
+	// It should remain stable during item's lifetime and not conflict with
+	// other items in the list.
+	Key() string
 }
 
 type ItemDelegate interface {
@@ -184,7 +187,7 @@ func (m *Model) ToggleSelected() {
 	if item == nil {
 		return
 	}
-	key := item.FilterValue()
+	key := item.Key()
 	if _, ok := m.selected[key]; ok {
 		delete(m.selected, key)
 	} else {
@@ -210,7 +213,7 @@ func (m *Model) IsSelected(item Item) bool {
 	if item == nil {
 		return false
 	}
-	_, ok := m.selected[item.FilterValue()]
+	_, ok := m.selected[item.Key()]
 	return ok
 }
 
@@ -227,7 +230,7 @@ func (m Model) TargetKeys() []string {
 		return keys
 	}
 	if hovered := m.SelectedItem(); hovered != nil {
-		return []string{hovered.FilterValue()}
+		return []string{hovered.Key()}
 	}
 	return nil
 }
@@ -239,7 +242,7 @@ func (m Model) TargetItems() []Item {
 			if item == nil {
 				continue
 			}
-			if _, ok := m.selected[item.FilterValue()]; ok {
+			if _, ok := m.selected[item.Key()]; ok {
 				items = append(items, item)
 			}
 		}
