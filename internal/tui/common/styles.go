@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	ColorPrimary = lipgloss.Color("5")   // Purple
+	ColorPrimary = lipgloss.Color("12")  // Bright Blue
 	ColorMuted   = lipgloss.Color("244") // Grey
 	ColorGreen   = lipgloss.Color("2")   // Green
 	ColorError   = lipgloss.Color("9")   //Red
