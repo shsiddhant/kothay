@@ -13,6 +13,7 @@
 package scrolllist
 
 import (
+	"fmt"
 	"io"
 	"strings"
 
@@ -173,6 +174,27 @@ func (m Model) FullHelp() [][]key.Binding {
 			m.KeyMap.HalfPageDown,
 		},
 	}
+}
+
+func (m Model) TotalCount() int {
+	return len(m.items)
+}
+
+func (m Model) SelectedCount() int {
+	return len(m.selected)
+}
+
+func (m Model) Status() string {
+	total := m.TotalCount()
+	unit := "items"
+	if total == 1 {
+		unit = "item"
+	}
+	status := fmt.Sprintf("%d %s", total, unit)
+	if selCt := m.SelectedCount(); selCt > 0 {
+		status += fmt.Sprintf(" (%d selected)", selCt)
+	}
+	return status
 }
 
 func (m Model) SelectedItem() Item {
