@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Toggle to show hidden files/directories (dotfiles) in browser tab.
+- **Status Line**: Display the current mode and active list info (item counts - visible/total/selected/hidden selected).
+
+### Changed
+
+- Primary Color changed from ANSI 5 (magenta) to ANSI 12 (bright blue) to improve consistency and legibility across terminal themes.
+
+### Fixed
+
+- Clear browser item selection when current directory changes so that items with matching names in a different directory aren't accidentally selected.
+- Clear stale item selection when lists update.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
