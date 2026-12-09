@@ -89,6 +89,8 @@ func DefaultKeyMap() KeyMap {
 	}
 }
 
+type VisibleFunc func(item Item) bool
+
 type Model struct {
 	showTitle bool
 
@@ -97,6 +99,11 @@ type Model struct {
 
 	KeyMap KeyMap
 	Help   help.Model
+
+	VisibleFunc VisibleFunc
+
+	visibleItems   []Item
+	visibleApplied bool
 
 	items    []Item
 	selected map[string]struct{}
@@ -108,6 +115,10 @@ type Model struct {
 	end      int
 }
 
+func DefaultVisibleFunc(item Item) bool {
+	return true
+}
+
 func New(items []Item, delegate ItemDelegate, width, height int) Model {
 	m := Model{
 		showTitle:  true,
@@ -117,6 +128,11 @@ func New(items []Item, delegate ItemDelegate, width, height int) Model {
 		KeyMap: DefaultKeyMap(),
 		Help:   help.New(),
 
+		VisibleFunc: DefaultVisibleFunc,
+
+		visibleItems:   items,
+		visibleApplied: true,
+
 		items:    items,
 		selected: make(map[string]struct{}),
 		delegate: delegate,
@@ -125,6 +141,40 @@ func New(items []Item, delegate ItemDelegate, width, height int) Model {
 	}
 	m.SetSize(width, height)
 	return m
+}
+
+func (m *Model) SetVisibleFunc(visibleFunc VisibleFunc) {
+	if visibleFunc == nil {
+		visibleFunc = DefaultVisibleFunc
+	}
+	m.VisibleFunc = visibleFunc
+	m.recomputeVisible()
+}
+
+func (m *Model) ToggleVisibility() {
+	m.visibleApplied = !m.visibleApplied
+	m.recomputeVisible()
+}
+
+func (m *Model) recomputeVisible() {
+	currentItem := m.SelectedItem()
+	m.visibleItems = make([]Item, 0, len(m.items))
+	for _, item := range m.items {
+		if m.visibleApplied && !m.VisibleFunc(item) {
+			continue
+		}
+		m.visibleItems = append(m.visibleItems, item)
+	}
+	if currentItem != nil && m.GoToItem(currentItem.Key()) {
+		m.UpdateViewport()
+		return
+	}
+	if len(m.visibleItems) == 0 {
+		m.cursor = 0
+	} else if m.cursor > len(m.visibleItems)-1 {
+		m.cursor = len(m.visibleItems) - 1
+	}
+	m.UpdateViewport()
 }
 
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
@@ -146,7 +196,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		case key.Matches(msg, m.KeyMap.GotoTop):
 			m.MoveUp(m.cursor)
 		case key.Matches(msg, m.KeyMap.GotoBottom):
-			m.MoveDown(len(m.items))
+			m.MoveDown(len(m.visibleItems))
 		}
 	}
 	return m, nil
@@ -184,24 +234,53 @@ func (m Model) SelectedCount() int {
 	return len(m.selected)
 }
 
+func (m Model) VisibleCount() int {
+	return len(m.visibleItems)
+}
+
+func (m Model) VisibleSelected() int {
+	visibleSel := 0
+	for _, vi := range m.visibleItems {
+		if _, ok := m.selected[vi.Key()]; ok {
+			visibleSel++
+		}
+	}
+	return visibleSel
+}
+
 func (m Model) Status() string {
 	total := m.TotalCount()
+	visible := m.VisibleCount()
 	unit := "items"
 	if total == 1 {
 		unit = "item"
 	}
-	status := fmt.Sprintf("%d %s", total, unit)
-	if selCt := m.SelectedCount(); selCt > 0 {
-		status += fmt.Sprintf(" (%d selected)", selCt)
+	var countStr string
+	if visible < total {
+		countStr = fmt.Sprintf("%d/%d %s", visible, total, unit)
+	} else {
+		countStr = fmt.Sprintf("%d %s", total, unit)
 	}
-	return status
+	totalSel := m.SelectedCount()
+	if totalSel == 0 {
+		return countStr
+	}
+
+	visibleSel := m.VisibleSelected()
+	hiddenSel := totalSel - visibleSel
+
+	if hiddenSel > 0 {
+		return countStr + fmt.Sprintf(" (%d selected, %d hidden)", totalSel, hiddenSel)
+	}
+
+	return countStr + fmt.Sprintf(" (%d selected)", totalSel)
 }
 
 func (m Model) SelectedItem() Item {
-	if m.cursor < 0 || m.cursor >= len(m.items) {
+	if m.cursor < 0 || m.cursor >= len(m.visibleItems) {
 		return nil
 	}
-	return m.items[m.cursor]
+	return m.visibleItems[m.cursor]
 }
 
 func (m *Model) ToggleSelected() {
@@ -218,7 +297,7 @@ func (m *Model) ToggleSelected() {
 }
 
 func (m *Model) GoToItem(key string) bool {
-	for i, item := range m.items {
+	for i, item := range m.visibleItems {
 		if item.Key() == key {
 			m.MoveTo(i)
 			return true
@@ -293,13 +372,7 @@ func (m *Model) SetItems(items []Item) {
 			}
 		}
 	}
-
-	if len(m.items) == 0 {
-		m.cursor = 0
-	} else if m.cursor > len(m.items)-1 {
-		m.cursor = len(m.items) - 1
-	}
-	m.UpdateViewport()
+	m.recomputeVisible()
 }
 
 func (m *Model) SetSize(width, height int) {
@@ -322,7 +395,7 @@ func (m *Model) SetDelegate(d ItemDelegate) {
 func (m *Model) SettingFilter() bool { return false }
 
 func (m *Model) UpdateViewport() {
-	renderedRows := make([]string, 0, len(m.items))
+	renderedRows := make([]string, 0, len(m.visibleItems))
 
 	// Render only rows from: m.cursor-m.viewport.Height to: m.cursor+m.viewport.Height
 	// Constant runtime, independent of number of rows in a table.
@@ -332,7 +405,7 @@ func (m *Model) UpdateViewport() {
 	} else {
 		m.start = 0
 	}
-	m.end = clamp(m.cursor+m.viewport.Height(), m.cursor, len(m.items))
+	m.end = clamp(m.cursor+m.viewport.Height(), m.cursor, len(m.visibleItems))
 	for i := m.start; i < m.end; i++ {
 		renderedRows = append(renderedRows, m.renderRow(i))
 	}
@@ -355,7 +428,10 @@ func (m *Model) MoveTo(index int) {
 // MoveUp moves the selection up by any number of rows.
 // It can not go above the first row.
 func (m *Model) MoveUp(n int) {
-	m.cursor = clamp(m.cursor-n, 0, len(m.items)-1)
+	if len(m.visibleItems) == 0 {
+		return
+	}
+	m.cursor = clamp(m.cursor-n, 0, len(m.visibleItems)-1)
 
 	offset := m.viewport.YOffset()
 	switch {
@@ -378,7 +454,10 @@ func (m *Model) MoveUp(n int) {
 // MoveDown moves the selection down by any number of rows.
 // It can not go below the last row.
 func (m *Model) MoveDown(n int) {
-	m.cursor = clamp(m.cursor+n, 0, len(m.items)-1)
+	if len(m.visibleItems) == 0 {
+		return
+	}
+	m.cursor = clamp(m.cursor+n, 0, len(m.visibleItems)-1)
 	// Read the offset before re-rendering: SetContent clamps the y-offset
 	// when the row window shrinks (the window starts later as the cursor
 	// moves down), and subtracting n from an already-clamped offset would
@@ -411,7 +490,7 @@ func (m Model) renderRow(r int) string {
 	if w := m.viewport.Width(); w > 0 {
 		b.Grow(w * 2)
 	}
-	m.delegate.Render(&b, m, r, m.items[r])
+	m.delegate.Render(&b, m, r, m.visibleItems[r])
 	return b.String()
 }
 
