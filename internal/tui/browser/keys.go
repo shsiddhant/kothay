@@ -16,6 +16,8 @@ type KeyMap struct {
 	Left  key.Binding
 	Right key.Binding
 	common.SelectionKeyMap
+
+	ToggleHidden key.Binding
 }
 
 func DefaultKeyMap() KeyMap {
@@ -29,5 +31,9 @@ func DefaultKeyMap() KeyMap {
 			key.WithHelp("→/l", "open dir"),
 		),
 		SelectionKeyMap: common.DefaultSelectionKeyMap(),
+		ToggleHidden: key.NewBinding(
+			key.WithKeys("ctrl+h"),
+			key.WithHelp("ctrl+h", "toggle hidden"),
+		),
 	}
 }

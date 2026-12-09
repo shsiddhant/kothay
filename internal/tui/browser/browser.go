@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -60,6 +61,13 @@ func New(store common.Store, styles common.Styles) *browserModel {
 	currentDir, err := os.Getwd()
 
 	items := scrolllist.NewPaneList("", styles, true)
+	items.SetVisibleFunc(func(item scrolllist.Item) bool {
+		bi, ok := item.(browserItem)
+		if !ok {
+			return true
+		}
+		return !strings.HasPrefix(bi.name, ".")
+	})
 	return &browserModel{
 		store:      store,
 		currentDir: currentDir,
@@ -146,7 +154,8 @@ func (m *browserModel) helpRowBindings(l scrolllist.Model) []key.Binding {
 	if selected, ok := l.SelectedItem().(browserItem); ok && selected.isDir {
 		navKeys = append(navKeys, m.keys.Right)
 	}
-	return append(navKeys, m.selectionBindings()...)
+	keys := append(navKeys, m.keys.ToggleHidden)
+	return append(keys, m.selectionBindings()...)
 }
 
 func (m *browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -217,6 +226,8 @@ func (m *browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.items.UpdateViewport()
 				}
 				return m, nil
+			case key.Matches(msg, m.keys.ToggleHidden):
+				m.items.ToggleVisibility()
 			}
 		}
 	}
