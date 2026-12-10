@@ -8,6 +8,7 @@ package index
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -55,5 +56,58 @@ func findResourcesCmd(store common.Store, rawTagSegments []string) tea.Cmd {
 			items[i] = resourceItem{Resource: r}
 		}
 		return resourcesLoadedMsg(items)
+	}
+}
+
+func (m *indexModel) untagResourcesCmd(all bool, tags []string) tea.Cmd {
+	targets := m.resources.TargetItems()
+	if len(targets) == 0 {
+		return nil
+	}
+	store := m.store
+
+	return func() tea.Msg {
+		paths := make([]string, 0, len(targets))
+
+		for _, t := range targets {
+			if ri, ok := t.(resourceItem); ok {
+				paths = append(paths, ri.Path)
+			}
+		}
+		if all {
+			count, err := store.UntagResourcesAll(context.Background(), paths)
+			if err != nil {
+				return common.TagsUpdatedMsg{Err: err}
+			}
+			resStr := "resources"
+			if count == 1 {
+				resStr = "resource"
+			}
+			return common.TagsUpdatedMsg{
+				Summary: fmt.Sprintf("Untagged %d %s\n", count, resStr),
+			}
+		}
+		res, err := store.UntagResources(context.Background(), paths, tags)
+		if err != nil {
+			return common.TagsUpdatedMsg{Err: err}
+		}
+		resStr := "resources"
+		if res.ResourcesRemoved == 1 {
+			resStr = "resource"
+		}
+
+		tagStr := "links"
+		if res.TagsRemoved == 1 {
+			tagStr = "link"
+		}
+
+		summary := fmt.Sprintf(
+			"Removed %d tag %s (%d %s removed)\n",
+			res.TagsRemoved,
+			tagStr,
+			res.ResourcesRemoved,
+			resStr,
+		)
+		return common.TagsUpdatedMsg{Summary: summary}
 	}
 }

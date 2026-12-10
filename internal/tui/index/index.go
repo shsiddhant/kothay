@@ -8,6 +8,7 @@ package index
 
 import (
 	"fmt"
+	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -65,7 +66,32 @@ func (m indexModel) CanSwitchTab() bool {
 }
 
 func (m indexModel) HandleCommand(cmd prompt.Command) (tea.Cmd, error) {
-	return nil, fmt.Errorf("unknown command: %s", cmd.Name)
+	switch cmd.Name {
+	case "untag":
+		if m.focus == focusTags && !m.resources.HasSelected() {
+			return nil, fmt.Errorf(
+				"select resources first or switch to the resources pane",
+			)
+		}
+		if len(m.resources.TargetItems()) == 0 {
+			return nil, fmt.Errorf("no resources to untag")
+		}
+		all, tags, err := parseUntagArgs(cmd.Args)
+		if err != nil {
+			return nil, err
+		}
+		// Fall back to selected tags when neither --all/-a nor explicit tag args are passed.
+		if !all && len(tags) == 0 && m.tags.HasSelected() {
+			tags = m.tags.TargetKeys()
+		}
+		if !all && len(tags) == 0 {
+			return nil, fmt.Errorf("pass tags, use --all/-a, or select tags")
+		}
+		return m.untagResourcesCmd(all, tags), nil
+
+	default:
+		return nil, fmt.Errorf("unknown command: %s", cmd.Name)
+	}
 }
 
 func (m indexModel) Status() string { return m.focusedList().Status() }
@@ -78,9 +104,7 @@ func (m indexModel) ShortHelp() []key.Binding {
 	if m.focus == focusTags {
 		return append(m.tagFocusBindings(), active.ShortHelp()...)
 	}
-	return append(
-		[]key.Binding{m.keys.Left, m.keys.Right, m.keys.Open},
-		active.ShortHelp()...)
+	return append(m.resourcesFocusBindings(), active.ShortHelp()...)
 }
 
 func (m indexModel) FullHelp() [][]key.Binding {
@@ -92,7 +116,10 @@ func (m indexModel) FullHelp() [][]key.Binding {
 		return append([][]key.Binding{m.tagFocusBindings()}, active.FullHelp()...)
 	}
 	return append(
-		[][]key.Binding{{m.keys.Left, m.keys.Right}, {m.keys.Open}},
+		[][]key.Binding{
+			{m.keys.Left, m.keys.Right},
+			append([]key.Binding{m.keys.Open}, m.resourcesSelectionBindings()...),
+		},
 		active.FullHelp()...)
 }
 
@@ -108,6 +135,20 @@ func (m indexModel) tagFocusBindings() []key.Binding {
 	return append(
 		[]key.Binding{m.keys.Left, m.keys.Right},
 		m.tagSelectionBindings()...)
+}
+
+func (m indexModel) resourcesSelectionBindings() []key.Binding {
+	keys := []key.Binding{m.keys.Toggle}
+	if m.resources.HasSelected() {
+		keys = append(keys, m.keys.Clear)
+	}
+	return keys
+}
+
+func (m indexModel) resourcesFocusBindings() []key.Binding {
+	return append(
+		[]key.Binding{m.keys.Left, m.keys.Right, m.keys.Open},
+		m.resourcesSelectionBindings()...)
 }
 
 func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -151,6 +192,16 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.tags.HasSelected() {
 					m.tags.ClearSelection()
 					return m, m.syncHoveredTagResources()
+				}
+				return m, nil
+			case m.focus == focusResources && key.Matches(msg, m.keys.Toggle):
+				m.resources.ToggleSelected()
+				m.resources.UpdateViewport()
+				return m, nil
+			case m.focus == focusResources && key.Matches(msg, m.keys.Clear):
+				if m.resources.HasSelected() {
+					m.resources.ClearSelection()
+					m.resources.UpdateViewport()
 				}
 				return m, nil
 			case m.focus == focusResources && key.Matches(msg, m.keys.Open):
@@ -280,4 +331,34 @@ func (m *indexModel) resizeLists() {
 	dims := m.paneSizes()
 	m.tags.SetSize(dims.leftInnerW, dims.innerH)
 	m.resources.SetSize(dims.rightInnerW, dims.innerH)
+}
+
+func parseUntagArgs(args []string) (all bool, rawTags []string, err error) {
+	endOfOpts := false
+	for _, arg := range args {
+		if !endOfOpts {
+			switch arg {
+			case "--":
+				endOfOpts = true
+				continue
+			case "-a", "--all":
+				if len(rawTags) > 0 {
+					return false, nil, fmt.Errorf(
+						"cannot pass tags along with --all flag",
+					)
+				}
+				all = true
+				continue
+			default:
+				if strings.HasPrefix(arg, "-") {
+					return false, nil, fmt.Errorf("unknown flag: %s", arg)
+				}
+			}
+		}
+		if all {
+			return false, nil, fmt.Errorf("cannot pass tags along with --all flag")
+		}
+		rawTags = append(rawTags, arg)
+	}
+	return all, rawTags, nil
 }

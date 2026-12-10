@@ -20,4 +20,10 @@ type Store interface {
 		items []db.ResourceInput,
 		rawTags []string,
 	) (db.TagResult, error)
+	UntagResources(
+		ctx context.Context,
+		paths []string,
+		rawTags []string,
+	) (db.UntagResult, error)
+	UntagResourcesAll(ctx context.Context, paths []string) (int, error)
 }
