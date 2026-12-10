@@ -58,7 +58,7 @@ kothay tui
 
 It has two tabs (`Tab` to switch), vim-like navigation, and a command mode (`:`):
 
-- **Index:** Browse tags with multi-select filtering and open matching files or directories (`o`).
+- **Index:** Browse tags with multi-select filtering, open matching files or directories (`o`), and remove tags with `:untag`.
 - **Browser:** Navigate filesystem with `:cd`, multi-select paths, and attach tags with `:tag`.
 
 ### CLI

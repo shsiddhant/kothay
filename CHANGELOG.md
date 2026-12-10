@@ -1,10 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0] - 2026-12-10
 
 ### Added
 
-- Toggle to show hidden files/directories (dotfiles) in browser tab.
+- **Index tab:** Resources multi-selection and `:untag` command for removing tags from resources.
+- **Browser tab:** Toggle to show hidden files/directories (dotfiles) in browser tab.
 - **Status Line**: Display the current mode and active list info (item counts - visible/total/selected/hidden selected).
 
 ### Changed
