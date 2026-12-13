@@ -124,7 +124,7 @@ func (m indexModel) FullHelp() [][]key.Binding {
 }
 
 func (m indexModel) tagSelectionBindings() []key.Binding {
-	keys := []key.Binding{m.keys.Toggle}
+	keys := []key.Binding{m.keys.Toggle, m.keys.SelectAll}
 	if m.tags.HasSelected() {
 		keys = append(keys, m.keys.Clear)
 	}
@@ -138,7 +138,7 @@ func (m indexModel) tagFocusBindings() []key.Binding {
 }
 
 func (m indexModel) resourcesSelectionBindings() []key.Binding {
-	keys := []key.Binding{m.keys.Toggle}
+	keys := []key.Binding{m.keys.Toggle, m.keys.SelectAll}
 	if m.resources.HasSelected() {
 		keys = append(keys, m.keys.Clear)
 	}
@@ -194,6 +194,9 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, m.syncHoveredTagResources()
 				}
 				return m, nil
+			case m.focus == focusTags && key.Matches(msg, m.keys.SelectAll):
+				m.tags.SelectAll()
+				return m, findResourcesCmd(m.store, m.tags.TargetKeys())
 			case m.focus == focusResources && key.Matches(msg, m.keys.Toggle):
 				m.resources.ToggleSelected()
 				m.resources.UpdateViewport()
@@ -203,6 +206,10 @@ func (m indexModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.resources.ClearSelection()
 					m.resources.UpdateViewport()
 				}
+				return m, nil
+			case m.focus == focusResources && key.Matches(msg, m.keys.SelectAll):
+				m.resources.SelectAll()
+				m.resources.UpdateViewport()
 				return m, nil
 			case m.focus == focusResources && key.Matches(msg, m.keys.Open):
 				if selected, ok := m.resources.SelectedItem().(resourceItem); ok {

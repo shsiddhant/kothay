@@ -296,6 +296,13 @@ func (m *Model) ToggleSelected() {
 	}
 }
 
+func (m *Model) SelectAll() {
+	m.selected = make(map[string]struct{})
+	for _, item := range m.visibleItems {
+		m.selected[item.Key()] = struct{}{}
+	}
+}
+
 func (m *Model) GoToItem(key string) bool {
 	for i, item := range m.visibleItems {
 		if item.Key() == key {

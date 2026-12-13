@@ -142,7 +142,7 @@ func (m *browserModel) FullHelp() [][]key.Binding {
 }
 
 func (m *browserModel) selectionBindings() []key.Binding {
-	keys := []key.Binding{m.keys.Toggle}
+	keys := []key.Binding{m.keys.Toggle, m.keys.SelectAll}
 	if m.items.HasSelected() {
 		keys = append(keys, m.keys.Clear)
 	}
@@ -225,6 +225,10 @@ func (m *browserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.items.ClearSelection()
 					m.items.UpdateViewport()
 				}
+				return m, nil
+			case key.Matches(msg, m.keys.SelectAll):
+				m.items.SelectAll()
+				m.items.UpdateViewport()
 				return m, nil
 			case key.Matches(msg, m.keys.ToggleHidden):
 				m.items.ToggleVisibility()

@@ -9,8 +9,9 @@ package common
 import "charm.land/bubbles/v2/key"
 
 type SelectionKeyMap struct {
-	Toggle key.Binding
-	Clear  key.Binding
+	Toggle    key.Binding
+	Clear     key.Binding
+	SelectAll key.Binding
 }
 
 func DefaultSelectionKeyMap() SelectionKeyMap {
@@ -22,6 +23,10 @@ func DefaultSelectionKeyMap() SelectionKeyMap {
 		Clear: key.NewBinding(
 			key.WithKeys("c"),
 			key.WithHelp("c", "clear selection"),
+		),
+		SelectAll: key.NewBinding(
+			key.WithKeys("ctrl+a"),
+			key.WithHelp("ctrl+a", "select all"),
 		),
 	}
 }

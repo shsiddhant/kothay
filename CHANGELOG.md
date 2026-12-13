@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Select all items in lists with `ctrl+a` keybinding.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added
