@@ -6,6 +6,10 @@
 
 - Select all items in lists with `ctrl+a` keybinding.
 
+### Internal
+
+- Normalize tag storage into a dedicated `tags` table with proper migration for existing databases.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

@@ -33,6 +33,7 @@ type ResourceInput struct {
 type TagResult struct {
 	ResourcesTagged int
 	TagsAdded       int
+	TagsCreated     int
 }
 
 type UntagResult struct {
@@ -82,17 +83,7 @@ func (db *DB) TagResources(
 	}
 	defer upsertResourceStmt.Close()
 
-	insertTagStmt, err := tx.PrepareContext(
-		ctx,
-		`INSERT INTO resource_tags (resource_id, tag)
-		VALUES (?, ?)
-		ON CONFLICT(resource_id, tag) DO NOTHING`,
-	)
-	if err != nil {
-		return result, fmt.Errorf("prepare insert tag: %w", err)
-	}
-	defer insertTagStmt.Close()
-
+	resIDs := make([]int64, 0, len(items))
 	for _, item := range items {
 		isDirInt := 0
 		if item.IsDir {
@@ -105,19 +96,69 @@ func (db *DB) TagResources(
 			return result, fmt.Errorf("upsert resource %q: %w", item.Path, err)
 		}
 		result.ResourcesTagged++
+		resIDs = append(resIDs, resourceID)
+	}
 
-		for _, tag := range tags {
-			execRes, err := insertTagStmt.ExecContext(ctx, resourceID, tag)
+	insertTagStmt, err := tx.PrepareContext(
+		ctx,
+		`INSERT INTO tags (name)
+		VALUES (?)
+		ON CONFLICT(name) DO NOTHING;`,
+	)
+	if err != nil {
+		return result, fmt.Errorf("prepare insert tag: %w", err)
+	}
+	defer insertTagStmt.Close()
+
+	getTagStmt, err := tx.PrepareContext(
+		ctx,
+		`SELECT id FROM tags WHERE name = ?;`,
+	)
+	if err != nil {
+		return result, fmt.Errorf("prepare get tag id: %w", err)
+	}
+	defer getTagStmt.Close()
+
+	tagIDs := make([]int64, 0, len(tags))
+	for _, tag := range tags {
+		execRes, err := insertTagStmt.ExecContext(ctx, tag)
+		if err != nil {
+			return result, fmt.Errorf("insert tag %q: %w", tag, err)
+		}
+		rows, err := execRes.RowsAffected()
+		if err == nil {
+			result.TagsCreated += int(rows)
+		}
+		var tagID int64
+		if err := getTagStmt.QueryRowContext(ctx, tag).Scan(&tagID); err != nil {
+			return result, fmt.Errorf("get tag id %q: %w", tag, err)
+		}
+		tagIDs = append(tagIDs, tagID)
+	}
+
+	junctionStmt, err := tx.PrepareContext(
+		ctx,
+		`INSERT INTO resource_tags (resource_id, tag_id)
+		VALUES (?, ?)
+		ON CONFLICT(resource_id, tag_id) DO NOTHING;`,
+	)
+	if err != nil {
+		return result, fmt.Errorf("prepare junction statement: %w", err)
+	}
+	defer junctionStmt.Close()
+
+	for _, resID := range resIDs {
+		for _, tagID := range tagIDs {
+			res, err := junctionStmt.ExecContext(ctx, resID, tagID)
 			if err != nil {
 				return result, fmt.Errorf(
-					"insert tag %q for %q: %w",
-					tag,
-					item.Path,
+					"link resource %d and tag %d: %w",
+					resID,
+					tagID,
 					err,
 				)
 			}
-			rows, err := execRes.RowsAffected()
-			if err == nil {
+			if rows, err := res.RowsAffected(); err == nil {
 				result.TagsAdded += int(rows)
 			}
 		}
@@ -166,7 +207,7 @@ func NormalizeTags(rawTags []string) []string {
 }
 
 // UntagResources removes given tags from given paths.
-// Orphan resources, i.e. paths with no resource_tags row, are also removed.
+// Orphan resources and orphan tags with no resource_tags row are also removed.
 func (db *DB) UntagResources(
 	ctx context.Context,
 	paths []string,
@@ -193,10 +234,10 @@ func (db *DB) UntagResources(
 		ctx,
 		`DELETE FROM resource_tags
 		WHERE resource_id = (SELECT id FROM resources WHERE path = ?)
-		  AND tag = ?;`,
+		  AND tag_id = (SELECT id FROM tags WHERE name = ?);`,
 	)
 	if err != nil {
-		return result, fmt.Errorf("prepare delete tag: %w", err)
+		return result, fmt.Errorf("prepare delete tag link: %w", err)
 	}
 	defer deleteTagStmt.Close()
 
@@ -210,6 +251,17 @@ func (db *DB) UntagResources(
 		return result, fmt.Errorf("prepare cleanup resources: %w", err)
 	}
 	defer cleanupResourcesStmt.Close()
+
+	cleanupTagsStmt, err := tx.PrepareContext(
+		ctx,
+		`DELETE FROM tags
+		WHERE name = ?
+		  AND NOT EXISTS (SELECT 1 FROM resource_tags WHERE tag_id = tags.id);`,
+	)
+	if err != nil {
+		return result, fmt.Errorf("prepare cleanup tags: %w", err)
+	}
+	defer cleanupTagsStmt.Close()
 
 	for _, path := range paths {
 		for _, tag := range tags {
@@ -231,6 +283,12 @@ func (db *DB) UntagResources(
 		}
 	}
 
+	for _, tag := range tags {
+		if _, err := cleanupTagsStmt.ExecContext(ctx, tag); err != nil {
+			return result, fmt.Errorf("cleanup tag %q: %w", tag, err)
+		}
+	}
+
 	if err := tx.Commit(); err != nil {
 		return result, fmt.Errorf("commit tx: %w", err)
 	}
@@ -239,7 +297,8 @@ func (db *DB) UntagResources(
 
 // UntagResourcesAll completely removes given paths.
 //
-// ON DELETE CASCADE ensures corresponding resource_tags are removed
+// ON DELETE CASCADE ensures corresponding resource_tags are removed.
+// Any tags with no resources are also cleaned up.
 func (db *DB) UntagResourcesAll(ctx context.Context, paths []string) (int, error) {
 	if len(paths) == 0 {
 		return 0, nil
@@ -265,6 +324,17 @@ func (db *DB) UntagResourcesAll(ctx context.Context, paths []string) (int, error
 		}
 		if rows, err := res.RowsAffected(); err == nil {
 			deleted += int(rows)
+		}
+	}
+
+	if deleted > 0 {
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM tags
+			WHERE NOT EXISTS (
+				SELECT 1 FROM resource_tags WHERE tag_id = tags.id
+			);`,
+		); err != nil {
+			return 0, fmt.Errorf("cleanup orphan tags: %w", err)
 		}
 	}
 
@@ -302,8 +372,9 @@ func (db *DB) FindResources(
 
 		conditions = append(conditions, `EXISTS (
 			SELECT 1 FROM resource_tags rt
+			JOIN tags t ON t.id = rt.tag_id
 			WHERE rt.resource_id = r.id
-			AND '/' || rt.tag || '/' LIKE ? ESCAPE '\'
+			AND '/' || t.name || '/' LIKE ? ESCAPE '\'
 		)`)
 		args = append(args, pattern)
 	}
@@ -358,11 +429,12 @@ func escapeLike(s string) string {
 func (db *DB) GetTagsForResource(ctx context.Context, path string) ([]string, error) {
 	rows, err := db.QueryContext(
 		ctx, `
-		SELECT rt.tag
-		FROM resource_tags rt
+		SELECT t.name
+		FROM tags t
+		JOIN resource_tags rt ON rt.tag_id = t.id
 		JOIN resources r ON r.id = rt.resource_id
 		WHERE r.path = ?
-		ORDER by rt.tag ASC;
+		ORDER BY t.name ASC;
 		`,
 		path,
 	)
@@ -397,10 +469,11 @@ func (db *DB) GetTagCounts(ctx context.Context, rawSegment string) ([]TagCount, 
 	norm := NormalizeTag(rawSegment)
 	if norm == "" {
 		query = `
-		SELECT tag, COUNT(resource_id) AS count
-		FROM resource_tags
-		GROUP BY tag
-		ORDER BY tag ASC;
+		SELECT t.name, COUNT(*) AS count
+		FROM tags t
+		JOIN resource_tags rt ON rt.tag_id = t.id
+		GROUP BY t.id, t.name
+		ORDER BY t.name ASC;
 		`
 	} else {
 		escaped := escapeLike(norm)
@@ -412,11 +485,12 @@ func (db *DB) GetTagCounts(ctx context.Context, rawSegment string) ([]TagCount, 
 		}
 
 		query = `
-		SELECT tag, COUNT(resource_id) AS COUNT
-		FROM resource_tags
-		WHERE '/' || tag || '/' LIKE ? ESCAPE '\'
-		GROUP BY tag
-		ORDER BY tag ASC;
+		SELECT t.name, COUNT(*) AS count
+		FROM tags t
+		JOIN resource_tags rt ON rt.tag_id = t.id
+		WHERE '/' || t.name || '/' LIKE ? ESCAPE '\'
+		GROUP BY t.id, t.name
+		ORDER BY t.name ASC;
 		`
 		args = append(args, pattern)
 	}
