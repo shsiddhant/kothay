@@ -306,3 +306,153 @@ func TestGetTagCounts(t *testing.T) {
 		})
 	}
 }
+
+func TestRenameTag(t *testing.T) {
+	ctx := context.Background()
+
+	seed := func(t *testing.T, database *DB) {
+		t.Helper()
+
+		if _, err := database.TagResources(ctx, []ResourceInput{
+			{Path: "/math/Silverman.pdf", IsDir: false},
+		}, []string{"Math/Number_Theory/Elliptic_Curves", "Type/Textbook"}); err != nil {
+			t.Fatalf("seed 1: %v", err)
+		}
+		if _, err := database.TagResources(ctx, []ResourceInput{
+			{Path: "/math/Ireland_Rosen.djvu", IsDir: false},
+		}, []string{"Math/Number_Theory", "Type/Textbook"}); err != nil {
+			t.Fatalf("seed 2: %v", err)
+		}
+		if _, err := database.TagResources(ctx, []ResourceInput{
+			{Path: "/cs/Koblitz_Crypto.pdf", IsDir: false},
+		}, []string{"CS/Cryptography/Elliptic_Curves"}); err != nil {
+			t.Fatalf("seed 3: %v", err)
+		}
+	}
+
+	t.Run("renames tag across multiple resources", func(t *testing.T) {
+		database := testDB(t)
+		seed(t, database)
+
+		if _, err := database.RenameTag(
+			ctx,
+			"Type/Textbook",
+			"Format/Book",
+		); err != nil {
+			t.Fatalf("RenameTag: %v", err)
+		}
+
+		assertResourceTags(t, ctx, database, "/math/Silverman.pdf", []string{
+			"Math/Number_Theory/Elliptic_Curves",
+			"Format/Book",
+		})
+		assertResourceTags(t, ctx, database, "/math/Ireland_Rosen.djvu", []string{
+			"Math/Number_Theory",
+			"Format/Book",
+		})
+		assertResourceTags(t, ctx, database, "/cs/Koblitz_Crypto.pdf", []string{
+			"CS/Cryptography/Elliptic_Curves",
+		})
+	})
+
+	t.Run("normalizes slashes and whitespace", func(t *testing.T) {
+		database := testDB(t)
+		seed(t, database)
+
+		if _, err := database.RenameTag(
+			ctx,
+			" //Math/Number_Theory/ ",
+			" /Math / Algebra// ",
+		); err != nil {
+			t.Fatalf("RenameTag: %v", err)
+		}
+
+		assertResourceTags(t, ctx, database, "/math/Ireland_Rosen.djvu", []string{
+			"Math/Algebra",
+			"Type/Textbook",
+		})
+		assertResourceTags(t, ctx, database, "/math/Silverman.pdf", []string{
+			"Math/Number_Theory/Elliptic_Curves",
+			"Type/Textbook",
+		})
+	})
+
+	t.Run("error when normalized tags are equal", func(t *testing.T) {
+		database := testDB(t)
+		seed(t, database)
+
+		if _, err := database.RenameTag(
+			ctx,
+			"/Type/Textbook/",
+			"  Type/Textbook  ",
+		); err == nil {
+			t.Fatal("expected error for equal normalized old and new tags")
+		}
+
+		assertResourceTags(t, ctx, database, "/math/Silverman.pdf", []string{
+			"Math/Number_Theory/Elliptic_Curves",
+			"Type/Textbook",
+		})
+	})
+
+	t.Run("errors on empty or whitespace tags", func(t *testing.T) {
+		cases := []struct {
+			oldTag string
+			newTag string
+		}{
+			{oldTag: "", newTag: "Math/Algebra"},
+			{oldTag: "  /  ", newTag: "Math/Algebra"},
+			{oldTag: "Type/Textbook", newTag: ""},
+			{oldTag: "Type/Textbook", newTag: "  /  "},
+		}
+
+		for _, tc := range cases {
+			database := testDB(t)
+			seed(t, database)
+
+			if _, err := database.RenameTag(ctx, tc.oldTag, tc.newTag); err == nil {
+				t.Fatalf("RenameTag(%q, %q) = nil, want error", tc.oldTag, tc.newTag)
+			}
+			assertResourceTags(t, ctx, database, "/math/Ireland_Rosen.djvu", []string{
+				"Math/Number_Theory",
+				"Type/Textbook",
+			})
+		}
+	})
+
+	t.Run("errors when newTag already exists", func(t *testing.T) {
+		database := testDB(t)
+		seed(t, database)
+
+		if _, err := database.RenameTag(
+			ctx,
+			"Math/Number_Theory",
+			"Type/Textbook",
+		); err == nil {
+			t.Fatal("expected error for existing target tag")
+		}
+
+		assertResourceTags(t, ctx, database, "/math/Ireland_Rosen.djvu", []string{
+			"Math/Number_Theory",
+			"Type/Textbook",
+		})
+	})
+
+	t.Run("case-only rename", func(t *testing.T) {
+		database := testDB(t)
+		seed(t, database)
+
+		if _, err := database.RenameTag(
+			ctx,
+			"Type/Textbook",
+			"type/textbook",
+		); err != nil {
+			t.Fatalf("RenameTag: %v", err)
+		}
+
+		assertResourceTags(t, ctx, database, "/math/Silverman.pdf", []string{
+			"Math/Number_Theory/Elliptic_Curves",
+			"type/textbook",
+		})
+	})
+}

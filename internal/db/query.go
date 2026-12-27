@@ -8,9 +8,14 @@ package db
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/shsiddhant/kothay/internal/utils"
 )
@@ -46,6 +51,11 @@ type UntagResult struct {
 type TagCount struct {
 	Count int
 	Tag   string
+}
+
+type RenameTagResult struct {
+	Old string
+	New string
 }
 
 // TagResources upserts resources and tags them with provided tags after
@@ -483,4 +493,44 @@ func (db *DB) GetTagCounts(ctx context.Context, rawSegment string) ([]TagCount, 
 	}
 
 	return counts, nil
+}
+
+// RenameTag renames a tag and returns normalized new and old values.
+// It also returns an error if rename fails.
+func (db *DB) RenameTag(
+	ctx context.Context,
+	oldTag, newTag string,
+) (RenameTagResult, error) {
+	var result RenameTagResult
+	oldTag = utils.NormalizeTag(oldTag)
+	newTag = utils.NormalizeTag(newTag)
+
+	if oldTag == "" || newTag == "" {
+		return result, fmt.Errorf("empty or whitespace tag")
+	}
+
+	if oldTag == newTag {
+		return result, fmt.Errorf("new tag %q is the same as the current tag", newTag)
+	}
+
+	var updatedTag string
+	query := `
+	UPDATE tags
+	SET name = ?
+	WHERE name = ?
+	RETURNING name`
+
+	err := db.QueryRowContext(ctx, query, newTag, oldTag).Scan(&updatedTag)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return result, fmt.Errorf("tag %q not found", oldTag)
+		}
+		if sqliteErr, ok := errors.AsType[*sqlite.Error](err); ok {
+			if sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
+				return result, fmt.Errorf("tag %q already exists", newTag)
+			}
+		}
+		return result, fmt.Errorf("failed to rename tag %q: %w", oldTag, err)
+	}
+	return RenameTagResult{Old: oldTag, New: updatedTag}, nil
 }
