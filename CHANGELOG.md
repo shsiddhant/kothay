@@ -5,6 +5,7 @@
 ### Added
 
 - Select all items in lists with `ctrl+a` keybinding.
+- `rename` command for renaming existing tags.
 
 ### Internal
 
