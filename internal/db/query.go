@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/shsiddhant/kothay/internal/utils"
 )
 
 type Resource struct {
@@ -59,7 +61,7 @@ func (db *DB) TagResources(
 		return result, nil
 	}
 
-	tags := NormalizeTags(rawTags)
+	tags := utils.NormalizeTags(rawTags)
 
 	if len(tags) == 0 {
 		return result, nil
@@ -172,40 +174,6 @@ func (db *DB) TagResources(
 
 }
 
-// NormalizeTag cleans up slashes and whitespace in tags.
-// For example, "//Algebra/Group_Theory" -> "Algebra/Group_Theory"
-func NormalizeTag(raw string) string {
-	parts := strings.Split(raw, "/")
-	cleaned := make([]string, 0, len(parts))
-	for _, p := range parts {
-		trimmed := strings.TrimSpace(p)
-		if trimmed != "" {
-			cleaned = append(cleaned, trimmed)
-		}
-	}
-	return strings.Join(cleaned, "/")
-}
-
-// NormalizeTags normalizes and deduplicates a slice of tag strings.
-func NormalizeTags(rawTags []string) []string {
-	seen := make(map[string]struct{})
-	normalized := make([]string, 0, len(rawTags))
-
-	for _, raw := range rawTags {
-		norm := NormalizeTag(raw)
-		if norm == "" {
-			continue
-		}
-		key := strings.ToLower(norm)
-		if _, ok := seen[key]; !ok {
-			seen[key] = struct{}{}
-			normalized = append(normalized, norm)
-		}
-	}
-
-	return normalized
-}
-
 // UntagResources removes given tags from given paths.
 // Orphan resources and orphan tags with no resource_tags row are also removed.
 func (db *DB) UntagResources(
@@ -219,7 +187,7 @@ func (db *DB) UntagResources(
 		return result, nil
 	}
 
-	tags := NormalizeTags(rawTags)
+	tags := utils.NormalizeTags(rawTags)
 	if len(tags) == 0 {
 		return result, nil
 	}
@@ -357,7 +325,7 @@ func (db *DB) FindResources(
 	conditions := make([]string, 0, len(rawTagSegments))
 
 	for _, raw := range rawTagSegments {
-		norm := NormalizeTag(raw)
+		norm := utils.NormalizeTag(raw)
 		if norm == "" {
 			continue
 		}
@@ -466,7 +434,7 @@ func (db *DB) GetTagCounts(ctx context.Context, rawSegment string) ([]TagCount, 
 	var query string
 	var args []any
 
-	norm := NormalizeTag(rawSegment)
+	norm := utils.NormalizeTag(rawSegment)
 	if norm == "" {
 		query = `
 		SELECT t.name, COUNT(*) AS count
