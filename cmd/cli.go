@@ -61,8 +61,9 @@ type AppContext struct {
 }
 
 type CLI struct {
-	DB      string           `help:"Path to the database file"    type:"path"`
-	Verbose bool             `help:"Enable verbose output"                    short:"v"`
+	DB string `help:"Path to the database file" env:"KOTHAY_DB" type:"path"`
+
+	Verbose bool             `help:"Enable verbose output"        short:"v"`
 	Version kong.VersionFlag `help:"Show version number and quit"`
 
 	Tag    TagCmd    `cmd:"" help:"Tag files or directories."`
