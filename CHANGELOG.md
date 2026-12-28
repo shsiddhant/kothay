@@ -9,7 +9,7 @@
 
 ### Internal
 
-- Normalize tag storage into a dedicated `tags` table with proper migration for existing databases.
+- Normalize tag storage into a dedicated `tags` table with automated migration and pre-migration database backup.
 
 ## [0.3.0] - 2026-12-10
 
